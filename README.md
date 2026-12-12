@@ -31,6 +31,8 @@ cd ai-for-developers-project-386
 ```bash
 mise install      # установить инструменты из mise.toml
 mise run setup    # установить Git-хуки
+mise run lint     # проверить код бекенда и фронтенда
+mise run test     # запустить тесты бекенда и фронтенда
 mise run check    # запустить все проверки, как в CI
 mise run fix      # применить безопасные автоисправления
 ```
@@ -38,6 +40,11 @@ mise run fix      # применить безопасные автоисправ
 Проверки блокируют коммит и пуш. Файл `.github/workflows/hexlet-check.yml` не редактируется.
 
 ## Использование
+
+```bash
+mise run backend   # http://localhost:8080
+mise run frontend  # http://localhost:5173
+```
 
 <!-- Добавьте примеры запуска и запись asciinema — именно это смотрит работодатель -->
 

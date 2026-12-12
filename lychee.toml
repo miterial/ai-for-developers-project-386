@@ -1,2 +1,5 @@
 max_retries = 2
 timeout = 20
+
+# Local development URLs cannot be reached by CI link checks.
+exclude = ["localhost"]

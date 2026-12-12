@@ -48,4 +48,10 @@ hooks {
       }
     }
   }
+
+  ["commit-msg"] {
+    steps {
+      ["conventional-commit"] = Builtins.check_conventional_commit
+    }
+  }
 }

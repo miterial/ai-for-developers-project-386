@@ -3,8 +3,7 @@ name: quality
 on:
   push:
     branches:
-      - main
-  pull_request:
+      - '**'
   schedule:
     # Weekly run catches link rot and newly published advisories.
     - cron: '0 6 * * 1'
@@ -20,7 +19,7 @@ permissions:
 jobs:
   quality:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
       - name: Check out the repository
         uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0

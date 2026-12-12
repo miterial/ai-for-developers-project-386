@@ -2,19 +2,13 @@
 
 ## Project
 
-Hexlet educational project: a call-booking service. The repository currently
-contains documentation and quality tooling only; the application itself is not
-scaffolded yet.
+Hexlet educational project: a call-booking service.
 
-## Planned stack
+- `backend/` — Spring Boot, Java 25, Maven, H2.
+- `frontend/` — Vite, React 19, TypeScript, Mantine.
+- `README.md` — task description.
 
-The stack was chosen for the upcoming scaffold. Do not treat these pins as
-installed until the application directories exist.
-
-- Backend: Java 25, Spring Boot 4, Maven 3, H2 embedded.
-- Frontend: Node.js 26, pnpm 12, Vite 8, React 19, TypeScript 7.0.2.
-- UI: Mantine 9, including `@mantine/schedule`, `@mantine/dates`,
-  `@mantine/form` and `@mantine/notifications`.
+Versions live in `mise.toml`, `backend/pom.xml` and `frontend/package.json`.
 
 ## Commands
 
@@ -23,11 +17,20 @@ Run them from the repository root.
 ```bash
 mise install      # Install the pinned tools
 mise run setup    # Install the Git hooks
+mise run backend  # Start the backend on http://localhost:8080
+mise run frontend # Start the frontend on http://localhost:5173
+mise run lint     # Lint the backend and the frontend
+mise run test     # Run the backend and frontend tests
 mise run check    # Run every gate; this is what CI runs
-mise run fix      # Apply the safe automatic fixes
+mise run fix      # Apply safe automatic fixes
 ```
 
 `mise run check` is the source of truth. Treat a failure as blocking.
+
+## Commit format
+
+Use Conventional Commits, for example `feat: add booking form` or
+`fix(api): reject past dates`. The `commit-msg` hook rejects other messages.
 
 ## Repository rules
 
@@ -40,6 +43,6 @@ mise run fix      # Apply the safe automatic fixes
 
 ## Tooling layout
 
-- `mise.toml`/`mise.lock` pin tools
+- `mise.toml`/`mise.lock` pin tools and define tasks
 - `hk.pkl` defines hooks
-- `.github/workflows/quality.yml` runs `mise run check` in CI
+- `.github/workflows/quality.yml` runs `mise run check` in CI on every push
