@@ -15,8 +15,15 @@ rumdl = "0.4.2"
 lychee = "0.24.2"
 betterleaks = "1.10.1"
 
+[tasks.install]
+description = "Install the frontend dependencies"
+run = "pnpm --dir frontend install --frozen-lockfile"
+sources = ["frontend/package.json", "frontend/pnpm-lock.yaml"]
+outputs = ["frontend/node_modules/.modules.yaml"]
+
 [tasks.setup]
 description = "Install the project's Git hooks"
+depends = ["install"]
 run = "hk install --mise"
 
 [tasks.backend]
@@ -25,10 +32,12 @@ run = "mvn -B -f backend/pom.xml spring-boot:run"
 
 [tasks.frontend]
 description = "Run the frontend on http://localhost:5173"
+depends = ["install"]
 run = "pnpm --dir frontend run dev"
 
 [tasks.lint]
 description = "Lint the backend and the frontend"
+depends = ["install"]
 run = [
   "mvn -B -q -f backend/pom.xml spotless:check",
   "pnpm --dir frontend run lint",
@@ -36,6 +45,7 @@ run = [
 
 [tasks.test]
 description = "Run the backend and frontend tests"
+depends = ["install"]
 run = [
   "mvn -B -q -f backend/pom.xml test",
   "pnpm --dir frontend run test",
