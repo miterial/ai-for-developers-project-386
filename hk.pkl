@@ -30,6 +30,9 @@ hooks {
     fix = true
     stash = "git"
     steps {
+      ["app-lint"] {
+        check = "mise run lint"
+      }
       ["rumdl"] = Builtins.rumdl
       ["jactionlint"] = Builtins.jactionlint
       ["betterleaks"] = (Builtins.betterleaks) {
@@ -40,6 +43,9 @@ hooks {
 
   ["pre-push"] {
     steps {
+      ["app-test"] {
+        check = "mise run test"
+      }
       ["rumdl"] = Builtins.rumdl
       ["lychee"] = lycheeStep
       ["jactionlint"] = Builtins.jactionlint
