@@ -1,0 +1,40 @@
+name: quality
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+  schedule:
+    # Weekly run catches link rot and newly published advisories.
+    - cron: '0 6 * * 1'
+  workflow_dispatch:
+
+concurrency:
+  group: quality-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  quality:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          # The secret scan reads every pushed commit, not just the tip.
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Install tools from mise.toml
+        uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+        with:
+          # Match the version floor in mise.toml and install from mise.lock.
+          version: 2026.12.7
+          install_args: --locked
+
+      - name: Run quality gates
+        run: mise run check

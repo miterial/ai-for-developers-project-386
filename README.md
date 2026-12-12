@@ -1,16 +1,19 @@
 # Календарь звонков
 
-
 [![hexlet-check](https://github.com/miterial/ai-for-developers-project-386/actions/workflows/hexlet-check.yml/badge.svg)](https://github.com/miterial/ai-for-developers-project-386/actions)
 
 Разработайте совместно с ИИ сервис для бронирования календаря
 
-Учебный проект Хекслета: https://ru.hexlet.io/programs/ai-for-developers
-Как это должно работать: https://files.hexlet.app/a/2ipc5m
+Учебный проект Хекслета: <https://ru.hexlet.io/programs/ai-for-developers>
+Как это должно работать: <https://files.hexlet.app/a/2ipc5m>
 
 ## Стек
 
-- Разное
+- Backend: Java 25 (Temurin), Spring Boot 4.2.0, Maven 3.10.3, H2 embedded.
+- Frontend: Node.js 26.15.0, pnpm 12.29.0, Vite 8.4.2, React 19.3.1,
+  TypeScript 7.0.2.
+- UI: Mantine 9.9.1, including `@mantine/schedule`, `@mantine/dates`,
+  `@mantine/form` and `@mantine/notifications`.
 
 ## Установка
 
@@ -20,6 +23,19 @@
 git clone https://github.com/miterial/ai-for-developers-project-386.git
 cd ai-for-developers-project-386
 ```
+
+## Проверки
+
+Проект использует [mise](https://mise.jdx.dev/) и [hk](https://hk.jdx.dev/) для единого набора проверок.
+
+```bash
+mise install      # установить инструменты из mise.toml
+mise run setup    # установить Git-хуки
+mise run check    # запустить все проверки, как в CI
+mise run fix      # применить безопасные автоисправления
+```
+
+Проверки блокируют коммит и пуш. Файл `.github/workflows/hexlet-check.yml` не редактируется.
 
 ## Использование
 

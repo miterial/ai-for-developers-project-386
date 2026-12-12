@@ -2,3 +2,9 @@
 .idea/misc.xml
 .idea/modules.xml
 .idea/vcs.xml
+
+# Local tool and hook overrides
+mise.local.toml
+mise.local.lock
+hk.local.pkl
+.config/hk.local.pkl
