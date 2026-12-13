@@ -72,11 +72,13 @@ their repo.
   `gh issue close --comment` drops the comment and still exits 0.
 
 - **Close only with green CI**: close an issue as done with
-  `scripts/close-issue.sh <issue> [commit]`. It refuses to close unless the commit is
-  on GitHub and every check run on that exact SHA is completed and successful; "no
-  check runs yet" and a red run both leave the issue open. Pushing is part of closing:
-  push first, then run the script. Closing as duplicate, `wontfix` or `needs-info`, and
-  issues whose deliverable is a comment (research, triage), need no push.
+  `scripts/close-issue.sh --wait <issue> [commit]`. It refuses to close unless the
+  commit is on GitHub and every check run on that exact SHA is completed and
+  successful; "no check runs yet" and a red run both leave the issue open. `--wait`
+  polls for up to 120 seconds; raise it with `--timeout <seconds>` when a full test run
+  needs longer. Pushing is part of closing: push first, then run the script. Closing as
+  duplicate, `wontfix` or `needs-info`, and issues whose deliverable is a comment
+  (research, triage), need no push.
 
 ## Pull requests as a triage surface
 
