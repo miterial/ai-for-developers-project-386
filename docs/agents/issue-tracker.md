@@ -71,6 +71,13 @@ their repo.
   then `gh issue close <number>`. On an already-closed issue,
   `gh issue close --comment` drops the comment and still exits 0.
 
+- **Close only with green CI**: close an issue as done with
+  `scripts/close-issue.sh <issue> [commit]`. It refuses to close unless the commit is
+  on GitHub and every check run on that exact SHA is completed and successful; "no
+  check runs yet" and a red run both leave the issue open. Pushing is part of closing:
+  push first, then run the script. Closing as duplicate, `wontfix` or `needs-info`, and
+  issues whose deliverable is a comment (research, triage), need no push.
+
 ## Pull requests as a triage surface
 
 **PRs as a request surface: no.** _(Set to `yes` if this repo treats external PRs
