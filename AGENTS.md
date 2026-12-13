@@ -30,7 +30,8 @@ mise run fix      # Apply safe automatic fixes
 ## Commit format
 
 Use Conventional Commits, for example `feat: add booking form` or
-`fix(api): reject past dates`. The `commit-msg` hook rejects other messages.
+`fix(api): reject past dates`. When the commit belongs to an issue, put its number in
+the scope: `feat(#1): add landing page`. The `commit-msg` hook rejects other messages.
 
 ## Repository rules
 
