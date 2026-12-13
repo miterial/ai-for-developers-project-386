@@ -1,13 +1,14 @@
-import { Button, Container, Stack, Text, Title } from '@mantine/core';
+import { Navigate, Route, Routes } from 'react-router';
+
+import BookingPage from './pages/BookingPage';
+import HomePage from './pages/HomePage';
 
 export default function App() {
   return (
-    <Container size="sm" py="xl">
-      <Stack>
-        <Title order={1}>Call booking</Title>
-        <Text c="dimmed">Choose a slot and book a call with our team.</Text>
-        <Button>Book a call</Button>
-      </Stack>
-    </Container>
+    <Routes>
+      <Route path="/" element={<HomePage />} />
+      <Route path="/booking" element={<BookingPage />} />
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Routes>
   );
 }

@@ -1,6 +1,10 @@
 import '@testing-library/jest-dom/vitest';
 
-import { vi } from 'vitest';
+import { cleanup } from '@testing-library/react';
+import { afterEach, vi } from 'vitest';
+
+// Vitest runs without globals, so Testing Library cannot register its own cleanup.
+afterEach(cleanup);
 
 Object.defineProperty(window, 'matchMedia', {
   writable: true,
