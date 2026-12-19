@@ -120,6 +120,27 @@ export function formatInstantShortDate(iso: string, timeZone: string): string {
   return `${parts.weekday} ${parts.day} ${parts.month}`;
 }
 
+export function formatInstantDateWithYear(iso: string, timeZone: string): string {
+  const parts = datePartsMap(
+    new Intl.DateTimeFormat('en-US', {
+      weekday: 'short',
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric',
+      timeZone,
+    }).formatToParts(new Date(iso)),
+  );
+  return `${parts.weekday} ${parts.day} ${parts.month} ${parts.year}`;
+}
+
+export function formatInstantTimeRange(
+  startIso: string,
+  endIso: string,
+  timeZone: string,
+): string {
+  return `${formatInstantTime(startIso, timeZone)}–${formatInstantTime(endIso, timeZone)}`;
+}
+
 export function formatInstantFullDate(iso: string, timeZone: string): string {
   const parts = datePartsMap(
     new Intl.DateTimeFormat('en-US', {
