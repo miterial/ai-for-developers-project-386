@@ -1,19 +1,12 @@
-import { MantineProvider } from '@mantine/core';
-import { fireEvent, render, screen } from '@testing-library/react';
-import { MemoryRouter } from 'react-router';
-import { describe, expect, it } from 'vitest';
+import { fireEvent, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import App from './App';
+import { jsonResponse, renderAt, setViewerTimeZone } from './test/utils';
 
-function renderAt(path: string) {
-  return render(
-    <MantineProvider>
-      <MemoryRouter initialEntries={[path]}>
-        <App />
-      </MemoryRouter>
-    </MantineProvider>,
-  );
-}
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
 
 describe('App', () => {
   it('describes the service on the landing page', () => {
@@ -26,15 +19,19 @@ describe('App', () => {
     expect(screen.getByText('Book the slot')).toBeInTheDocument();
   });
 
-  it('leads from the landing page to the booking page', () => {
+  it('leads from the landing page to the booking page', async () => {
+    setViewerTimeZone('UTC');
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(jsonResponse([]));
+    vi.stubGlobal('fetch', fetchMock);
+
     renderAt('/');
 
     fireEvent.click(screen.getByRole('link', { name: 'Book a meeting' }));
 
     expect(screen.getByRole('heading', { name: 'Book a meeting' })).toBeInTheDocument();
-    expect(
-      screen.getByText('The calendar and the slot picker come in the next step.'),
-    ).toBeInTheDocument();
+    expect(await screen.findByText('No meeting types yet')).toBeInTheDocument();
   });
 
   it('redirects unknown paths to the landing page', () => {
