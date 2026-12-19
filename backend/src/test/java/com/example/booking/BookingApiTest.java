@@ -34,6 +34,23 @@ class BookingApiTest extends ApiIntegrationTest {
         .andExpect(jsonPath("$.errors." + field).isNotEmpty());
   }
 
+  private void postBooking(String json) throws Exception {
+    mockMvc.perform(postJson("/api/bookings", json)).andExpect(status().isCreated());
+  }
+
+  private void expectSlotUnavailable(String json) throws Exception {
+    mockMvc
+        .perform(postJson("/api/bookings", json))
+        .andExpect(status().isConflict())
+        .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+        .andExpect(jsonPath("$.code").value("slot_unavailable"))
+        .andExpect(jsonPath("$.title").value("Slot unavailable"))
+        .andExpect(
+            jsonPath("$.detail")
+                .value("This slot has just been booked. Please choose another free slot."))
+        .andExpect(jsonPath("$.status").value(409));
+  }
+
   @Test
   void createsABookingWithTrimmedNameNormalizedStartAndDerivedEnd() throws Exception {
     createMeetingType("Intro call", 30);
@@ -298,6 +315,86 @@ class BookingApiTest extends ApiIntegrationTest {
         .andExpect(status().isCreated())
         .andExpect(jsonPath("$.startsAt").value("2026-12-21T08:50:00Z"))
         .andExpect(jsonPath("$.endsAt").value("2026-12-21T09:40:00Z"));
+  }
+
+  @Test
+  void acceptsAdjacentBookings() throws Exception {
+    createMeetingType("Intro call", 30);
+
+    postBooking(
+        """
+        {"meetingTypeId":1,"guestName":"Ada","startsAt":"2026-12-21T08:00:00Z"}
+        """);
+    postBooking(
+        """
+        {"meetingTypeId":1,"guestName":"Grace","startsAt":"2026-12-21T08:30:00Z"}
+        """);
+
+    assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM booking", Long.class))
+        .isEqualTo(2);
+  }
+
+  @Test
+  void rejectsOverlappingBookingsAcrossMeetingTypesWithConflictProblem() throws Exception {
+    createMeetingType("Hourly", 60);
+    createMeetingType("Half hour", 30);
+
+    postBooking(
+        """
+        {"meetingTypeId":1,"guestName":"Ada","startsAt":"2026-12-21T08:00:00Z"}
+        """);
+
+    expectSlotUnavailable(
+        """
+        {"meetingTypeId":2,"guestName":"Grace","startsAt":"2026-12-21T08:30:00Z"}
+        """);
+    expectSlotUnavailable(
+        """
+        {"meetingTypeId":1,"guestName":"Grace","startsAt":"2026-12-21T08:00:00Z"}
+        """);
+
+    assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM booking", Long.class))
+        .isEqualTo(1);
+
+    postBooking(
+        """
+        {"meetingTypeId":2,"guestName":"Grace","startsAt":"2026-12-21T09:00:00Z"}
+        """);
+    assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM booking", Long.class))
+        .isEqualTo(2);
+  }
+
+  @Test
+  void validationTakesPrecedenceOverOverlapConflict() throws Exception {
+    createMeetingType("Intro call", 30);
+    postBooking(
+        """
+        {"meetingTypeId":1,"guestName":"Ada","startsAt":"2026-12-21T08:00:00Z"}
+        """);
+
+    expectValidationError(
+        """
+        {"meetingTypeId":1,"guestName":"   ","startsAt":"2026-12-21T08:00:00Z"}
+        """,
+        "guestName");
+    expectValidationError(
+        """
+        {"meetingTypeId":999,"guestName":"Grace","startsAt":"2026-12-21T08:00:00Z"}
+        """,
+        "meetingTypeId");
+    expectValidationError(
+        """
+        {"meetingTypeId":1,"guestName":"Grace","startsAt":"2026-12-21T08:15:00Z"}
+        """,
+        "startsAt");
+    expectValidationError(
+        """
+        {"meetingTypeId":1,"guestName":"Grace","startsAt":"2027-01-04T08:00:00Z"}
+        """,
+        "startsAt");
+
+    assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM booking", Long.class))
+        .isEqualTo(1);
   }
 
   @Test

@@ -10,6 +10,7 @@ public final class ApiProblem {
 
   public static final String VALIDATION_FAILED = "validation_failed";
   public static final String MEETING_TYPE_NOT_FOUND = "meeting_type_not_found";
+  public static final String SLOT_UNAVAILABLE = "slot_unavailable";
 
   private ApiProblem() {}
 
@@ -29,6 +30,16 @@ public final class ApiProblem {
         ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, "Meeting type not found");
     problem.setTitle("Meeting type not found");
     problem.setProperty("code", MEETING_TYPE_NOT_FOUND);
+    return problem;
+  }
+
+  public static ProblemDetail slotUnavailable() {
+    ProblemDetail problem =
+        ProblemDetail.forStatusAndDetail(
+            HttpStatus.CONFLICT,
+            "This slot has just been booked. Please choose another free slot.");
+    problem.setTitle("Slot unavailable");
+    problem.setProperty("code", SLOT_UNAVAILABLE);
     return problem;
   }
 

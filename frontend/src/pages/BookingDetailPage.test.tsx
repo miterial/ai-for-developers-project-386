@@ -727,6 +727,158 @@ describe('/booking/:meetingTypeId', () => {
     expect(screen.queryByRole('heading', { name: "You're booked!" })).not.toBeInTheDocument();
   });
 
+  it('handles a 409 conflict by closing the popup, clearing selection, keeping the name and refreshing availability', async () => {
+    setViewerTimeZone('UTC');
+    let slotsRequests = 0;
+    const refreshedAvailability = {
+      ...availability,
+      days: availability.days.map((day) =>
+        day.date === '2026-12-21' ? { ...day, slots: [] } : day,
+      ),
+    };
+    const fetchMock = vi.fn((input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url === '/api/meeting-types/1') {
+        return Promise.resolve(jsonResponse(meetingType));
+      }
+      if (url === '/api/meeting-types/1/slots') {
+        slotsRequests += 1;
+        return Promise.resolve(
+          jsonResponse(slotsRequests === 1 ? availability : refreshedAvailability),
+        );
+      }
+      if (url === '/api/bookings') {
+        return Promise.resolve(
+          jsonResponse(
+            {
+              code: 'slot_unavailable',
+              title: 'Slot unavailable',
+              detail: 'This slot has just been booked. Please choose another free slot.',
+            },
+            409,
+          ),
+        );
+      }
+      return Promise.reject(new Error(`Unexpected fetch: ${url}`));
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    renderAt('/booking/1');
+    await screen.findByRole('heading', { name: 'Intro call' });
+    const mondayButton = screen.getByRole('button', {
+      name: 'Monday, 21 December 2026, 2 slots',
+    });
+    fireEvent.click(mondayButton);
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.click(
+      within(dialog).getByRole('button', {
+        name: 'Monday, 21 December 2026, 08:00\u201308:30, UTC',
+      }),
+    );
+    fireEvent.change(screen.getByRole('textbox', { name: 'Your name' }), {
+      target: { value: 'Ada Lovelace' },
+    });
+
+    fireEvent.click(mondayButton);
+    await screen.findByRole('dialog');
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm booking' }));
+
+    expect(
+      await screen.findByText(
+        'This slot has just been booked. Please choose another free slot.',
+      ),
+    ).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+    expect(screen.queryByRole('textbox', { name: 'Your name' })).not.toBeInTheDocument();
+    const emptyMonday = await screen.findByRole('button', {
+      name: 'Monday, 21 December 2026 \u2014 no free slots',
+    });
+    expect(emptyMonday).toBeDisabled();
+    expect(
+      screen.queryByRole('button', { name: 'Monday, 21 December 2026, 2 slots' }),
+    ).not.toBeInTheDocument();
+    expect(slotsRequests).toBe(2);
+    expect(
+      screen.getAllByRole('button').filter((button) => button.getAttribute('aria-pressed') === 'true'),
+    ).toHaveLength(0);
+    expect(
+      screen.getByRole('button', { name: 'Tuesday, 22 December 2026, 1 slot' }),
+    ).toBeInTheDocument();
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Tuesday, 22 December 2026, 1 slot' }),
+    );
+    const nextDialog = await screen.findByRole('dialog');
+    fireEvent.click(
+      within(nextDialog).getByRole('button', {
+        name: 'Tuesday, 22 December 2026, 08:00\u201308:30, UTC',
+      }),
+    );
+    expect(screen.getByRole('textbox', { name: 'Your name' })).toHaveValue('Ada Lovelace');
+    expect(
+      screen.queryByText('This slot has just been booked. Please choose another free slot.'),
+    ).not.toBeInTheDocument();
+  });
+
+  it('shows the global empty state after a 409 conflict empties the window', async () => {
+    setViewerTimeZone('UTC');
+    let slotsRequests = 0;
+    const fetchMock = vi.fn((input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url === '/api/meeting-types/1') {
+        return Promise.resolve(jsonResponse(meetingType));
+      }
+      if (url === '/api/meeting-types/1/slots') {
+        slotsRequests += 1;
+        return Promise.resolve(
+          jsonResponse(slotsRequests === 1 ? availability : emptyAvailability),
+        );
+      }
+      if (url === '/api/bookings') {
+        return Promise.resolve(
+          jsonResponse(
+            {
+              code: 'slot_unavailable',
+              title: 'Slot unavailable',
+              detail: 'This slot has just been booked. Please choose another free slot.',
+            },
+            409,
+          ),
+        );
+      }
+      return Promise.reject(new Error(`Unexpected fetch: ${url}`));
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    renderAt('/booking/1');
+    await screen.findByRole('heading', { name: 'Intro call' });
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Monday, 21 December 2026, 2 slots' }),
+    );
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.click(
+      within(dialog).getByRole('button', {
+        name: 'Monday, 21 December 2026, 08:00\u201308:30, UTC',
+      }),
+    );
+    fireEvent.change(screen.getByRole('textbox', { name: 'Your name' }), {
+      target: { value: 'Ada Lovelace' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm booking' }));
+
+    expect(
+      await screen.findByText('This slot has just been booked. Please choose another free slot.'),
+    ).toBeInTheDocument();
+    expect(
+      await screen.findByText('No free slots in the next 14 days'),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'December 2026' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('textbox', { name: 'Your name' })).not.toBeInTheDocument();
+    expect(slotsRequests).toBe(2);
+  });
+
   it.each([
     ['network', () => Promise.reject(new Error('network down'))],
     ['5xx', () => Promise.resolve(jsonResponse({ code: 'internal_error' }, 500))],

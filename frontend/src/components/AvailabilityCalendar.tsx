@@ -7,7 +7,7 @@ import {
   Title,
 } from '@mantine/core';
 import { useMediaQuery } from '@mantine/hooks';
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
 import type { AvailabilityDay, Slot } from '../api/meetingTypes';
 import {
@@ -27,6 +27,7 @@ interface AvailabilityCalendarProps {
   days: AvailabilityDay[];
   viewerTimeZone: string;
   selectedSlotStartsAt: string | null;
+  closePopupToken: number;
   onSelectSlot: (slot: Slot, date: string) => void;
   onDayOpen: (date: string) => void;
 }
@@ -76,6 +77,7 @@ export default function AvailabilityCalendar({
   days,
   viewerTimeZone,
   selectedSlotStartsAt,
+  closePopupToken,
   onSelectSlot,
   onDayOpen,
 }: AvailabilityCalendarProps) {
@@ -94,6 +96,13 @@ export default function AvailabilityCalendar({
     openDateRef.current = date;
     setOpenDate(date);
   };
+
+  useEffect(() => {
+    if (closePopupToken > 0) {
+      openDateRef.current = null;
+      setOpenDate(null);
+    }
+  }, [closePopupToken]);
 
   const toggleDay = (date: string) => {
     if (openDateRef.current === date) {

@@ -1,5 +1,6 @@
 package com.example.booking.api;
 
+import com.example.booking.booking.SlotUnavailableException;
 import com.example.booking.meetingtype.MeetingTypeNotFoundException;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
@@ -29,5 +30,10 @@ public class ApiExceptionHandler {
   @ExceptionHandler(MeetingTypeNotFoundException.class)
   public ResponseEntity<ProblemDetail> handleMeetingTypeNotFound() {
     return ApiProblem.response(ApiProblem.meetingTypeNotFound());
+  }
+
+  @ExceptionHandler(SlotUnavailableException.class)
+  public ResponseEntity<ProblemDetail> handleSlotUnavailable() {
+    return ApiProblem.response(ApiProblem.slotUnavailable());
   }
 }

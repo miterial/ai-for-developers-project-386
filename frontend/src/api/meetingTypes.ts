@@ -79,6 +79,16 @@ export class BookingValidationError extends Error {
   }
 }
 
+export class SlotUnavailableError extends Error {
+  readonly detail: string;
+
+  constructor(detail = 'This slot has just been booked. Please choose another free slot.') {
+    super(detail);
+    this.name = 'SlotUnavailableError';
+    this.detail = detail;
+  }
+}
+
 function readProblemBody(error: GeneratedRestError): ProblemDetails | null {
   if (typeof error.body !== 'object' || error.body === null) {
     return null;
@@ -179,6 +189,9 @@ export async function createBooking(input: BookingDraft): Promise<Booking> {
         problem.errors ?? {},
         problem.detail ?? 'Request validation failed',
       );
+    }
+    if (restError.status === 409 && problem?.code === 'slot_unavailable') {
+      throw new SlotUnavailableError(problem.detail);
     }
     throw new ApiRequestError(
       problem?.detail ?? 'Request failed',

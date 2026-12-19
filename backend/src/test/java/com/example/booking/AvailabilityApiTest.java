@@ -168,6 +168,87 @@ class AvailabilityApiTest extends ApiIntegrationTest {
         .andExpect(jsonPath("$.days[0].date").value("2026-12-22"));
   }
 
+  private void createBooking(String json) throws Exception {
+    mockMvc.perform(postJson("/api/bookings", json)).andExpect(status().isCreated());
+  }
+
+  @Test
+  void excludesOccupiedSlotsAndKeepsAdjacentSlotsAvailable() throws Exception {
+    createMeetingType("Half hour", 30);
+    createBooking(
+        """
+        {"meetingTypeId":1,"guestName":"Ada","startsAt":"2026-12-21T08:00:00Z"}
+        """);
+
+    mockMvc
+        .perform(getPath("/api/meeting-types/1/slots"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.days[0].slots", hasSize(17)))
+        .andExpect(jsonPath("$.days[0].slots[0].startsAt").value("2026-12-21T08:30:00Z"))
+        .andExpect(jsonPath("$.days[0].slots[0].endsAt").value("2026-12-21T09:00:00Z"));
+
+    createBooking(
+        """
+        {"meetingTypeId":1,"guestName":"Grace","startsAt":"2026-12-21T08:30:00Z"}
+        """);
+
+    mockMvc
+        .perform(getPath("/api/meeting-types/1/slots"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.days[0].slots", hasSize(16)))
+        .andExpect(jsonPath("$.days[0].slots[0].startsAt").value("2026-12-21T09:00:00Z"))
+        .andExpect(jsonPath("$.days[0].slots[0].endsAt").value("2026-12-21T09:30:00Z"));
+  }
+
+  @Test
+  void excludesSlotsOverlappingBookingsOfOtherMeetingTypes() throws Exception {
+    createMeetingType("Hourly", 60);
+    createMeetingType("Half hour", 30);
+    createBooking(
+        """
+        {"meetingTypeId":1,"guestName":"Ada","startsAt":"2026-12-21T08:00:00Z"}
+        """);
+
+    mockMvc
+        .perform(getPath("/api/meeting-types/2/slots"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.days[0].slots", hasSize(16)))
+        .andExpect(jsonPath("$.days[0].slots[0].startsAt").value("2026-12-21T09:00:00Z"))
+        .andExpect(jsonPath("$.days[0].slots[0].endsAt").value("2026-12-21T09:30:00Z"));
+
+    mockMvc
+        .perform(getPath("/api/meeting-types/1/slots"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.days[0].slots", hasSize(8)))
+        .andExpect(jsonPath("$.days[0].slots[0].startsAt").value("2026-12-21T09:00:00Z"))
+        .andExpect(jsonPath("$.days[0].slots[0].endsAt").value("2026-12-21T10:00:00Z"));
+  }
+
+  @Test
+  void refreshesAvailabilityAfterAConflict() throws Exception {
+    createMeetingType("Half hour", 30);
+    createBooking(
+        """
+        {"meetingTypeId":1,"guestName":"Ada","startsAt":"2026-12-21T08:00:00Z"}
+        """);
+
+    mockMvc
+        .perform(
+            postJson(
+                "/api/bookings",
+                """
+                {"meetingTypeId":1,"guestName":"Grace","startsAt":"2026-12-21T08:00:00Z"}
+                """))
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value("slot_unavailable"));
+
+    mockMvc
+        .perform(getPath("/api/meeting-types/1/slots"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.days[0].slots", hasSize(17)))
+        .andExpect(jsonPath("$.days[0].slots[0].startsAt").value("2026-12-21T08:30:00Z"));
+  }
+
   @Test
   void returnsNotFoundForUnknownMeetingTypeAvailability() throws Exception {
     mockMvc

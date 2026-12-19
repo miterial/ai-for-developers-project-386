@@ -62,6 +62,10 @@ public class BookingService {
     }
 
     Instant endsAt = slot.get().endsAt();
+    repository.lockCalendarOwner(CALENDAR_OWNER_ID);
+    if (repository.hasOverlap(CALENDAR_OWNER_ID, startsAt, endsAt)) {
+      throw new SlotUnavailableException();
+    }
     long id =
         repository.create(CALENDAR_OWNER_ID, meetingType.id(), draft.guestName(), startsAt, endsAt);
     return new Booking(

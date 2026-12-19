@@ -18,6 +18,7 @@ import {
   fetchAvailability,
   fetchMeetingType,
   MeetingTypeNotFoundError,
+  SlotUnavailableError,
   type Availability,
   type Booking,
   type MeetingType,
@@ -49,8 +50,10 @@ export default function BookingDetailPage() {
   const [guestName, setGuestName] = useState('');
   const [nameError, setNameError] = useState<string | null>(null);
   const [slotErrors, setSlotErrors] = useState<string[]>([]);
+  const [conflictDetail, setConflictDetail] = useState<string | null>(null);
   const [submitFailed, setSubmitFailed] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [closePopupToken, setClosePopupToken] = useState(0);
   const [confirmedBooking, setConfirmedBooking] = useState<Booking | null>(null);
   const viewerTimeZone = getViewerTimeZone();
 
@@ -66,6 +69,7 @@ export default function BookingDetailPage() {
     setGuestName('');
     setNameError(null);
     setSlotErrors([]);
+    setConflictDetail(null);
     setSubmitFailed(false);
     setSubmitting(false);
     setConfirmedBooking(null);
@@ -93,6 +97,7 @@ export default function BookingDetailPage() {
   const clearSubmissionErrors = () => {
     setNameError(null);
     setSlotErrors([]);
+    setConflictDetail(null);
     setSubmitFailed(false);
   };
 
@@ -138,7 +143,21 @@ export default function BookingDetailPage() {
       });
       setConfirmedBooking(created);
     } catch (error) {
-      if (error instanceof BookingValidationError) {
+      if (error instanceof SlotUnavailableError) {
+        setSelectedSlot(null);
+        setSelectedDate(null);
+        setClosePopupToken((value) => value + 1);
+        setConflictDetail(error.detail);
+        await fetchAvailability(id)
+          .then((availability) => {
+            setState((previous) =>
+              previous.status === 'success'
+                ? { ...previous, availability }
+                : previous,
+            );
+          })
+          .catch(() => undefined);
+      } else if (error instanceof BookingValidationError) {
         const guestNameError = error.fields.guestName ?? null;
         const otherErrors = Object.entries(error.fields)
           .filter(([field]) => field !== 'guestName')
@@ -251,11 +270,17 @@ export default function BookingDetailPage() {
               days={state.availability.days}
               viewerTimeZone={viewerTimeZone}
               selectedSlotStartsAt={selectedSlot?.startsAt ?? null}
+              closePopupToken={closePopupToken}
               onSelectSlot={handleSelectSlot}
               onDayOpen={handleDayOpen}
             />
           ) : (
             <Text>No free slots in the next 14 days</Text>
+          )}
+          {conflictDetail !== null && (
+            <Alert color="red" title="Slot unavailable">
+              <Text>{conflictDetail}</Text>
+            </Alert>
           )}
           {slotErrors.length > 0 && (
             <Stack gap={4} role="alert">
