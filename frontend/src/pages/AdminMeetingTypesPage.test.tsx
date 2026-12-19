@@ -25,7 +25,8 @@ afterEach(() => {
 
 describe('/admin meeting types', () => {
   it('shows the owner header, navigation, and create form', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse(meetingTypes)));
+    const fetchMock = vi.fn().mockResolvedValue(jsonResponse(meetingTypes));
+    vi.stubGlobal('fetch', fetchMock);
 
     renderAt('/admin');
 
@@ -36,7 +37,11 @@ describe('/admin meeting types', () => {
     });
     expect(meetingTypesLink).toHaveAttribute('href', '/admin');
     expect(meetingTypesLink).toHaveAttribute('aria-current', 'page');
-    expect(within(navigation).queryByRole('link', { name: 'Upcoming bookings' })).toBeNull();
+    const upcomingLink = within(navigation).getByRole('link', {
+      name: 'Upcoming bookings',
+    });
+    expect(upcomingLink).toHaveAttribute('href', '/admin/meetings');
+    expect(upcomingLink).not.toHaveAttribute('aria-current');
 
     expect(screen.getByLabelText('Name')).toBeInTheDocument();
     expect(screen.getByLabelText(/Description/)).toBeInTheDocument();
@@ -47,6 +52,8 @@ describe('/admin meeting types', () => {
     expect(screen.getByRole('button', { name: 'Create meeting type' })).toBeInTheDocument();
 
     await screen.findByText('Intro call');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(String(fetchMock.mock.calls[0][0])).toBe('/api/meeting-types');
   });
 
   it('has no public links to owner routes from the landing and booking pages', async () => {
