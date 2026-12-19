@@ -6,20 +6,29 @@ import {
   Loader,
   Stack,
   Text,
+  TextInput,
   Title,
 } from '@mantine/core';
-import { useEffect, useState } from 'react';
+import { type FormEvent, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router';
 
 import {
+  BookingValidationError,
+  createBooking,
   fetchAvailability,
   fetchMeetingType,
   MeetingTypeNotFoundError,
   type Availability,
+  type Booking,
   type MeetingType,
+  type Slot,
 } from '../api/meetingTypes';
 import AvailabilityCalendar from '../components/AvailabilityCalendar';
-import { getViewerTimeZone } from '../lib/dateTime';
+import {
+  formatInstantFullDate,
+  formatInstantTime,
+  getViewerTimeZone,
+} from '../lib/dateTime';
 
 type DetailState =
   | { status: 'loading' }
@@ -35,6 +44,14 @@ export default function BookingDetailPage() {
   const numericId = NUMERIC_ID.test(id);
   const [state, setState] = useState<DetailState>({ status: 'loading' });
   const [attempt, setAttempt] = useState(0);
+  const [selectedSlot, setSelectedSlot] = useState<Slot | null>(null);
+  const [selectedDate, setSelectedDate] = useState<string | null>(null);
+  const [guestName, setGuestName] = useState('');
+  const [nameError, setNameError] = useState<string | null>(null);
+  const [slotErrors, setSlotErrors] = useState<string[]>([]);
+  const [submitFailed, setSubmitFailed] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [confirmedBooking, setConfirmedBooking] = useState<Booking | null>(null);
   const viewerTimeZone = getViewerTimeZone();
 
   useEffect(() => {
@@ -44,6 +61,14 @@ export default function BookingDetailPage() {
     }
     let active = true;
     setState({ status: 'loading' });
+    setSelectedSlot(null);
+    setSelectedDate(null);
+    setGuestName('');
+    setNameError(null);
+    setSlotErrors([]);
+    setSubmitFailed(false);
+    setSubmitting(false);
+    setConfirmedBooking(null);
     Promise.all([fetchMeetingType(id), fetchAvailability(id)])
       .then(([meetingType, availability]) => {
         if (active) {
@@ -64,6 +89,78 @@ export default function BookingDetailPage() {
       active = false;
     };
   }, [attempt, id, numericId]);
+
+  const clearSubmissionErrors = () => {
+    setNameError(null);
+    setSlotErrors([]);
+    setSubmitFailed(false);
+  };
+
+  const handleDayOpen = (date: string) => {
+    if (selectedDate !== null && selectedDate !== date) {
+      setSelectedSlot(null);
+      setSelectedDate(null);
+      clearSubmissionErrors();
+    }
+  };
+
+  const handleSelectSlot = (slot: Slot, date: string) => {
+    setSelectedSlot(slot);
+    setSelectedDate(date);
+    clearSubmissionErrors();
+  };
+
+  const submitBooking = async () => {
+    if (state.status !== 'success' || selectedSlot === null || submitting) {
+      return;
+    }
+    const trimmedName = guestName.trim();
+    if (trimmedName.length === 0) {
+      setNameError('Name is required');
+      setSlotErrors([]);
+      setSubmitFailed(false);
+      return;
+    }
+    if (trimmedName.length > 200) {
+      setNameError('Name must be at most 200 characters');
+      setSlotErrors([]);
+      setSubmitFailed(false);
+      return;
+    }
+
+    clearSubmissionErrors();
+    setSubmitting(true);
+    try {
+      const created = await createBooking({
+        meetingTypeId: state.meetingType.id,
+        guestName: trimmedName,
+        startsAt: selectedSlot.startsAt,
+      });
+      setConfirmedBooking(created);
+    } catch (error) {
+      if (error instanceof BookingValidationError) {
+        const guestNameError = error.fields.guestName ?? null;
+        const otherErrors = Object.entries(error.fields)
+          .filter(([field]) => field !== 'guestName')
+          .map(([, message]) => message);
+        setNameError(guestNameError);
+        if (guestNameError === null && otherErrors.length === 0) {
+          setSlotErrors([error.detail]);
+        } else {
+          setSlotErrors(otherErrors);
+        }
+      } else {
+        setSubmitFailed(true);
+      }
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    void submitBooking();
+  };
 
   return (
     <Container size="md" py="xl">
@@ -99,8 +196,41 @@ export default function BookingDetailPage() {
         </Stack>
       )}
 
-      {state.status === 'success' && (
-        <Stack gap="lg">
+      {state.status === 'success' && confirmedBooking !== null && (
+        <Stack gap="lg" w="100%">
+          <Title order={1}>You're booked!</Title>
+          <Stack gap="xs">
+            <Text fw={600} size="lg">
+              {state.meetingType.name}
+            </Text>
+            <Text>{formatInstantFullDate(confirmedBooking.startsAt, viewerTimeZone)}</Text>
+            <Text>
+              {formatInstantTime(confirmedBooking.startsAt, viewerTimeZone)}–
+              {formatInstantTime(confirmedBooking.endsAt, viewerTimeZone)}
+            </Text>
+            <Text size="sm" c="dimmed">
+              Times shown in your time zone: {viewerTimeZone}
+            </Text>
+          </Stack>
+          <Stack gap={4}>
+            <Text size="sm" c="dimmed">
+              Guest
+            </Text>
+            <Text>{confirmedBooking.guestName}</Text>
+          </Stack>
+          <Stack gap="xs" align="flex-start">
+            <Anchor component={Link} to="/booking">
+              Book another meeting
+            </Anchor>
+            <Anchor component={Link} to="/">
+              Back to home
+            </Anchor>
+          </Stack>
+        </Stack>
+      )}
+
+      {state.status === 'success' && confirmedBooking === null && (
+        <Stack gap="lg" w="100%">
           <Anchor component={Link} to="/booking">
             Back to meeting types
           </Anchor>
@@ -120,9 +250,65 @@ export default function BookingDetailPage() {
             <AvailabilityCalendar
               days={state.availability.days}
               viewerTimeZone={viewerTimeZone}
+              selectedSlotStartsAt={selectedSlot?.startsAt ?? null}
+              onSelectSlot={handleSelectSlot}
+              onDayOpen={handleDayOpen}
             />
           ) : (
             <Text>No free slots in the next 14 days</Text>
+          )}
+          {slotErrors.length > 0 && (
+            <Stack gap={4} role="alert">
+              {slotErrors.map((message) => (
+                <Text key={message} c="red" size="sm">
+                  {message}
+                </Text>
+              ))}
+            </Stack>
+          )}
+          {submitFailed && (
+            <Alert color="red" title="Could not confirm booking">
+              <Stack gap="sm" align="flex-start">
+                <Text>Something went wrong while confirming your booking.</Text>
+                <Button
+                  type="button"
+                  variant="light"
+                  color="red"
+                  onClick={() => void submitBooking()}
+                  disabled={submitting}
+                >
+                  Retry
+                </Button>
+              </Stack>
+            </Alert>
+          )}
+          {selectedSlot !== null && (
+            <form onSubmit={handleSubmit} noValidate style={{ width: '100%' }}>
+              <Stack gap="md" w="100%">
+                <TextInput
+                  label="Your name"
+                  name="guestName"
+                  value={guestName}
+                  onChange={(event) => {
+                    setGuestName(event.currentTarget.value);
+                    if (nameError !== null) {
+                      setNameError(null);
+                    }
+                  }}
+                  error={nameError}
+                  w="100%"
+                />
+                <Button
+                  type="submit"
+                  loading={submitting}
+                  disabled={submitting}
+                  aria-busy={submitting}
+                  fullWidth
+                >
+                  Confirm booking
+                </Button>
+              </Stack>
+            </form>
           )}
         </Stack>
       )}

@@ -20,10 +20,26 @@ export interface Availability {
   days: AvailabilityDay[];
 }
 
+export interface BookingInput {
+  meetingTypeId: number;
+  guestName: string;
+  startsAt: string;
+}
+
+export interface Booking {
+  id: number;
+  meetingTypeId: number;
+  meetingTypeName: string;
+  guestName: string;
+  startsAt: string;
+  endsAt: string;
+}
+
 interface ProblemDetails {
   code?: string;
   title?: string;
   detail?: string;
+  errors?: Record<string, string>;
 }
 
 export class MeetingTypeNotFoundError extends Error {
@@ -34,9 +50,26 @@ export class MeetingTypeNotFoundError extends Error {
 }
 
 export class ApiRequestError extends Error {
-  constructor(message = 'Request failed') {
+  readonly status: number | undefined;
+  readonly detail: string | undefined;
+
+  constructor(message = 'Request failed', status?: number, detail?: string) {
     super(message);
     this.name = 'ApiRequestError';
+    this.status = status;
+    this.detail = detail;
+  }
+}
+
+export class BookingValidationError extends Error {
+  readonly fields: Record<string, string>;
+  readonly detail: string;
+
+  constructor(fields: Record<string, string>, detail = 'Request validation failed') {
+    super(detail);
+    this.name = 'BookingValidationError';
+    this.fields = fields;
+    this.detail = detail;
   }
 }
 
@@ -83,4 +116,35 @@ export async function fetchAvailability(id: string): Promise<Availability> {
     throw new ApiRequestError();
   }
   return (await response.json()) as Availability;
+}
+
+export async function createBooking(input: BookingInput): Promise<Booking> {
+  const response = await fetch('/api/bookings', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(input),
+  });
+  if (response.status === 400) {
+    const problem = await readProblem(response);
+    if (problem?.code === 'validation_failed') {
+      throw new BookingValidationError(
+        problem.errors ?? {},
+        problem.detail ?? 'Request validation failed',
+      );
+    }
+    throw new ApiRequestError(
+      problem?.detail ?? 'Request failed',
+      response.status,
+      problem?.detail,
+    );
+  }
+  if (!response.ok) {
+    const problem = await readProblem(response);
+    throw new ApiRequestError(
+      problem?.detail ?? 'Request failed',
+      response.status,
+      problem?.detail,
+    );
+  }
+  return (await response.json()) as Booking;
 }
