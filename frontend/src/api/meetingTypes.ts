@@ -1,51 +1,41 @@
-export interface MeetingType {
-  id: number;
-  name: string;
-  description: string | null;
-  durationMinutes: number;
-}
+import {
+  create as createBookingOperation,
+  list as listBookingsOperation,
+} from './generated/src/api/bookingsClient/bookingsClientOperations.js';
+import {
+  availability as getAvailabilityOperation,
+  create as createMeetingTypeOperation,
+  get as getMeetingTypeOperation,
+  list as listMeetingTypesOperation,
+} from './generated/src/api/meetingTypesClient/meetingTypesClientOperations.js';
+import type {
+  Availability,
+  Booking,
+  BookingDraft,
+  MeetingType,
+  MeetingTypeDraft,
+} from './generated/src/index.js';
+import { apiClientContext } from './httpTransport';
 
-export interface Slot {
-  startsAt: string;
-  endsAt: string;
-}
-
-export interface AvailabilityDay {
-  date: string;
-  slots: Slot[];
-}
-
-export interface Availability {
-  timeZone: string;
-  days: AvailabilityDay[];
-}
-
-export interface MeetingTypeDraft {
-  name: string;
-  description: string | null;
-  durationMinutes: number;
-}
-
-export interface BookingInput {
-  meetingTypeId: number;
-  guestName: string;
-  startsAt: string;
-}
-
-export interface Booking {
-  id: number;
-  meetingTypeId: number;
-  meetingTypeName: string;
-  guestName: string;
-  startsAt: string;
-  endsAt: string;
-}
+export type {
+  Availability,
+  AvailabilityDay,
+  Booking,
+  BookingDraft,
+  MeetingType,
+  MeetingTypeDraft,
+  Slot,
+} from './generated/src/index.js';
 
 interface ProblemDetails {
   code?: string;
-  title?: string;
   detail?: string;
   errors?: Record<string, string>;
+}
+
+interface GeneratedRestError extends Error {
+  status?: unknown;
+  body?: unknown;
 }
 
 export class MeetingTypeNotFoundError extends Error {
@@ -89,33 +79,53 @@ export class BookingValidationError extends Error {
   }
 }
 
-async function readProblem(response: Response): Promise<ProblemDetails | null> {
-  try {
-    const body = (await response.json()) as ProblemDetails;
-    return body ?? null;
-  } catch {
+function readProblemBody(error: GeneratedRestError): ProblemDetails | null {
+  if (typeof error.body !== 'object' || error.body === null) {
     return null;
   }
+  return error.body as ProblemDetails;
+}
+
+function readGeneratedRestError(
+  error: unknown,
+): { status: number; problem: ProblemDetails | null } | null {
+  if (!(error instanceof Error) || error.name !== 'RestError') {
+    return null;
+  }
+  const restError = error as GeneratedRestError;
+  const rawStatus =
+    typeof restError.status === 'string' || typeof restError.status === 'number'
+      ? Number(restError.status)
+      : Number.NaN;
+  if (Number.isNaN(rawStatus)) {
+    return null;
+  }
+  return { status: rawStatus, problem: readProblemBody(restError) };
 }
 
 export async function fetchMeetingTypes(): Promise<MeetingType[]> {
-  const response = await fetch('/api/meeting-types');
-  if (!response.ok) {
-    throw new ApiRequestError();
+  try {
+    return await listMeetingTypesOperation(apiClientContext);
+  } catch (error) {
+    const restError = readGeneratedRestError(error);
+    if (restError !== null) {
+      throw new ApiRequestError();
+    }
+    throw error;
   }
-  return (await response.json()) as MeetingType[];
 }
 
 export async function createMeetingType(draft: MeetingTypeDraft): Promise<MeetingType> {
-  const response = await fetch('/api/meeting-types', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(draft),
-  });
-  if (!response.ok) {
-    const problem = await readProblem(response);
+  try {
+    return await createMeetingTypeOperation(apiClientContext, draft);
+  } catch (error) {
+    const restError = readGeneratedRestError(error);
+    if (restError === null) {
+      throw error;
+    }
+    const problem = restError.problem;
     if (
-      response.status === 400 &&
+      restError.status === 400 &&
       problem?.code === 'validation_failed' &&
       problem.errors !== undefined
     ) {
@@ -123,46 +133,48 @@ export async function createMeetingType(draft: MeetingTypeDraft): Promise<Meetin
     }
     throw new ApiRequestError(problem?.detail ?? 'Request failed');
   }
-  return (await response.json()) as MeetingType;
 }
 
 export async function fetchMeetingType(id: string): Promise<MeetingType> {
-  const response = await fetch(`/api/meeting-types/${id}`);
-  if (response.status === 404) {
-    const problem = await readProblem(response);
-    if (problem?.code === 'meeting_type_not_found') {
+  try {
+    return await getMeetingTypeOperation(apiClientContext, Number(id));
+  } catch (error) {
+    const restError = readGeneratedRestError(error);
+    if (restError === null) {
+      throw error;
+    }
+    if (restError.status === 404 && restError.problem?.code === 'meeting_type_not_found') {
       throw new MeetingTypeNotFoundError();
     }
-  }
-  if (!response.ok) {
     throw new ApiRequestError();
   }
-  return (await response.json()) as MeetingType;
 }
 
 export async function fetchAvailability(id: string): Promise<Availability> {
-  const response = await fetch(`/api/meeting-types/${id}/slots`);
-  if (response.status === 404) {
-    const problem = await readProblem(response);
-    if (problem?.code === 'meeting_type_not_found') {
+  try {
+    return await getAvailabilityOperation(apiClientContext, Number(id));
+  } catch (error) {
+    const restError = readGeneratedRestError(error);
+    if (restError === null) {
+      throw error;
+    }
+    if (restError.status === 404 && restError.problem?.code === 'meeting_type_not_found') {
       throw new MeetingTypeNotFoundError();
     }
-  }
-  if (!response.ok) {
     throw new ApiRequestError();
   }
-  return (await response.json()) as Availability;
 }
 
-export async function createBooking(input: BookingInput): Promise<Booking> {
-  const response = await fetch('/api/bookings', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(input),
-  });
-  if (response.status === 400) {
-    const problem = await readProblem(response);
-    if (problem?.code === 'validation_failed') {
+export async function createBooking(input: BookingDraft): Promise<Booking> {
+  try {
+    return await createBookingOperation(apiClientContext, input);
+  } catch (error) {
+    const restError = readGeneratedRestError(error);
+    if (restError === null) {
+      throw error;
+    }
+    const problem = restError.problem;
+    if (restError.status === 400 && problem?.code === 'validation_failed') {
       throw new BookingValidationError(
         problem.errors ?? {},
         problem.detail ?? 'Request validation failed',
@@ -170,17 +182,21 @@ export async function createBooking(input: BookingInput): Promise<Booking> {
     }
     throw new ApiRequestError(
       problem?.detail ?? 'Request failed',
-      response.status,
+      restError.status,
       problem?.detail,
     );
   }
-  if (!response.ok) {
-    const problem = await readProblem(response);
-    throw new ApiRequestError(
-      problem?.detail ?? 'Request failed',
-      response.status,
-      problem?.detail,
-    );
+}
+
+export async function fetchBookings(): Promise<Booking[]> {
+  try {
+    return await listBookingsOperation(apiClientContext);
+  } catch (error) {
+    const restError = readGeneratedRestError(error);
+    if (restError === null) {
+      throw error;
+    }
+    const detail = restError.problem?.detail;
+    throw new ApiRequestError(detail ?? 'Request failed', restError.status, detail);
   }
-  return (await response.json()) as Booking;
 }

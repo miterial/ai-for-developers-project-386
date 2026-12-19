@@ -6,9 +6,11 @@ Hexlet educational project: a call-booking service.
 
 - `backend/` — Spring Boot, Java 25, Maven, H2.
 - `frontend/` — Vite, React 19, TypeScript, Mantine.
+- `contract/` — TypeSpec API contract and generation scripts.
 - `README.md` — task description.
 
-Versions live in `mise.toml`, `backend/pom.xml` and `frontend/package.json`.
+Versions live in `mise.toml`, `backend/pom.xml`, `frontend/package.json` and
+`contract/package.json`.
 
 ## Commands
 
@@ -21,6 +23,8 @@ mise run backend  # Start the backend on http://localhost:8080
 mise run frontend # Start the frontend on http://localhost:5173
 mise run lint     # Lint the backend and the frontend
 mise run test     # Run the backend and frontend tests
+mise run generate # Compile TypeSpec into OpenAPI and the frontend client SDK
+mise run check-contract # Verify generated artifacts and frontend SDK usage
 mise run check    # Run every gate; this is what CI runs
 mise run fix      # Apply safe automatic fixes
 ```
@@ -41,6 +45,24 @@ the scope: `feat(#1): add landing page`. The `commit-msg` hook rejects other mes
   or `uses` it covers, a reason, and an expiry date.
 - Add a check in the same change as the artifact it validates, not before.
 - Fix the standard or the code; do not weaken a gate to get a green build.
+
+## API contract and generated artifacts
+
+- TypeSpec source: `contract/main.tsp`, emitter config in `contract/tspconfig.yaml`.
+- Generated OpenAPI document: `contract/openapi/meetme.openapi.yaml`.
+- Generated client SDK: every file under `frontend/src/api/generated/`, including
+  `frontend/src/api/generated/package.json`,
+  `frontend/src/api/generated/tsconfig.json` and
+  `frontend/src/api/generated/src/**`.
+- Edit the TypeSpec contract, then run `mise run generate`. Never edit any
+  generated OpenAPI or SDK file by hand.
+- `mise run check` fails when regeneration changes or adds any file in the
+  generated paths, when the OpenAPI document is invalid, or when production
+  frontend code calls the API without the generated SDK. Test files may mock
+  `fetch` beneath the SDK.
+- There is no suitable TypeSpec server generator for Java/Spring Boot, so the
+  Spring backend is hand-written against the same contract. See
+  `docs/typespec-contract.md` for details.
 
 ## Tooling layout
 
