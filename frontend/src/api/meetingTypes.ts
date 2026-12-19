@@ -20,6 +20,12 @@ export interface Availability {
   days: AvailabilityDay[];
 }
 
+export interface MeetingTypeDraft {
+  name: string;
+  description: string | null;
+  durationMinutes: number;
+}
+
 export interface BookingInput {
   meetingTypeId: number;
   guestName: string;
@@ -46,6 +52,16 @@ export class MeetingTypeNotFoundError extends Error {
   constructor() {
     super('Meeting type not found');
     this.name = 'MeetingTypeNotFoundError';
+  }
+}
+
+export class ValidationError extends Error {
+  readonly fields: Record<string, string>;
+
+  constructor(fields: Record<string, string>) {
+    super('Validation failed');
+    this.name = 'ValidationError';
+    this.fields = fields;
   }
 }
 
@@ -88,6 +104,26 @@ export async function fetchMeetingTypes(): Promise<MeetingType[]> {
     throw new ApiRequestError();
   }
   return (await response.json()) as MeetingType[];
+}
+
+export async function createMeetingType(draft: MeetingTypeDraft): Promise<MeetingType> {
+  const response = await fetch('/api/meeting-types', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(draft),
+  });
+  if (!response.ok) {
+    const problem = await readProblem(response);
+    if (
+      response.status === 400 &&
+      problem?.code === 'validation_failed' &&
+      problem.errors !== undefined
+    ) {
+      throw new ValidationError(problem.errors);
+    }
+    throw new ApiRequestError(problem?.detail ?? 'Request failed');
+  }
+  return (await response.json()) as MeetingType;
 }
 
 export async function fetchMeetingType(id: string): Promise<MeetingType> {
