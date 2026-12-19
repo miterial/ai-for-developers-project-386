@@ -16,10 +16,21 @@ lychee = "0.24.2"
 betterleaks = "1.10.1"
 
 [tasks.install]
-description = "Install the frontend dependencies"
-run = "pnpm --dir frontend install --frozen-lockfile"
-sources = ["frontend/package.json", "frontend/pnpm-lock.yaml"]
-outputs = ["frontend/node_modules/.modules.yaml"]
+description = "Install the frontend and contract dependencies"
+run = [
+  "pnpm --dir contract install --frozen-lockfile",
+  "pnpm --dir frontend install --frozen-lockfile",
+]
+sources = [
+  "contract/package.json",
+  "contract/pnpm-lock.yaml",
+  "frontend/package.json",
+  "frontend/pnpm-lock.yaml",
+]
+outputs = [
+  "contract/node_modules/.modules.yaml",
+  "frontend/node_modules/.modules.yaml",
+]
 
 [tasks.setup]
 description = "Install the project's Git hooks"
@@ -34,6 +45,16 @@ run = "mvn -B -f backend/pom.xml spring-boot:run"
 description = "Run the frontend on http://localhost:5173"
 depends = ["install"]
 run = "pnpm --dir frontend run dev"
+
+[tasks.generate]
+description = "Compile the TypeSpec contract into OpenAPI and the frontend client SDK"
+depends = ["install"]
+run = "pnpm --dir contract run generate"
+
+[tasks."check-contract"]
+description = "Verify generated contract artifacts are current, valid, and consumed only through the SDK"
+depends = ["install"]
+run = "pnpm --dir contract run check"
 
 [tasks.lint]
 description = "Lint the backend and the frontend"
@@ -53,7 +74,7 @@ run = [
 
 [tasks.check]
 description = "Run every quality gate, the same way CI does"
-depends = ["lint", "test"]
+depends = ["lint", "test", "check-contract"]
 run = [
   "hk check --all",
   "betterleaks git --redact --verbose --no-banner",

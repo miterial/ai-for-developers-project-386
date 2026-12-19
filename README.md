@@ -33,11 +33,23 @@ mise install      # установить инструменты из mise.toml
 mise run setup    # установить Git-хуки
 mise run lint     # проверить код бекенда и фронтенда
 mise run test     # запустить тесты бекенда и фронтенда
+mise run generate # собрать OpenAPI и клиентский SDK из TypeSpec-контракта
 mise run check    # запустить все проверки, как в CI
 mise run fix      # применить безопасные автоисправления
 ```
 
 Проверки блокируют коммит и пуш. Файл `.github/workflows/hexlet-check.yml` не редактируется.
+
+## Контракт API
+
+REST API описан на TypeSpec в `contract/main.tsp`. Единая команда `mise run generate`
+компилирует контракт и обновляет OpenAPI-документ `contract/openapi/meetme.openapi.yaml`
+и TypeScript SDK в `frontend/src/api/generated/`. Сгенерированные файлы хранятся в
+репозитории; не редактируйте их вручную — меняйте TypeSpec и запускайте генерацию.
+`mise run check` проверяет актуальность и валидность артефактов и то, что фронтенд
+обращается к API только через сгенерированный SDK. Подходящего генератора серверной
+части для Java/Spring Boot в TypeSpec нет, поэтому backend написан вручную по тому же
+контракту; подробности — в `docs/typespec-contract.md`.
 
 ## Использование
 
