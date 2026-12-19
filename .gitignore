@@ -6,6 +6,9 @@ mise.local.lock
 hk.local.pkl
 .config/hk.local.pkl
 
+# Local database data
+/data/
+
 # Backend build output
 backend/target/
 
