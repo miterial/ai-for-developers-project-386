@@ -2,12 +2,17 @@ import { Anchor, Container, Group, Stack, Title } from '@mantine/core';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 
-export type OwnerSection = 'meeting-types';
+export type OwnerSection = 'meeting-types' | 'upcoming-bookings';
 
 interface OwnerPageLayoutProps {
   active: OwnerSection;
   children: ReactNode;
 }
+
+const OWNER_LINKS: ReadonlyArray<{ section: OwnerSection; to: string; label: string }> = [
+  { section: 'meeting-types', to: '/admin', label: 'Meeting types' },
+  { section: 'upcoming-bookings', to: '/admin/meetings', label: 'Upcoming bookings' },
+];
 
 export default function OwnerPageLayout({ active, children }: OwnerPageLayoutProps) {
   return (
@@ -16,16 +21,22 @@ export default function OwnerPageLayout({ active, children }: OwnerPageLayoutPro
         <Stack gap="sm" align="flex-start">
           <Title order={1}>Calendar owner</Title>
           <Group component="nav" aria-label="Owner navigation" gap="md">
-            <Anchor
-              component={Link}
-              to="/admin"
-              aria-current={active === 'meeting-types' ? 'page' : undefined}
-              fw={active === 'meeting-types' ? 700 : 500}
-              c={active === 'meeting-types' ? undefined : 'dimmed'}
-              underline="hover"
-            >
-              Meeting types
-            </Anchor>
+            {OWNER_LINKS.map((link) => {
+              const isActive = active === link.section;
+              return (
+                <Anchor
+                  key={link.section}
+                  component={Link}
+                  to={link.to}
+                  aria-current={isActive ? 'page' : undefined}
+                  fw={isActive ? 700 : 500}
+                  c={isActive ? undefined : 'dimmed'}
+                  underline="hover"
+                >
+                  {link.label}
+                </Anchor>
+              );
+            })}
           </Group>
         </Stack>
         {children}
