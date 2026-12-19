@@ -30,6 +30,8 @@ public abstract class ApiIntegrationTest {
   @BeforeEach
   void resetState() {
     mockMvc = MockMvcBuilders.webAppContextSetup(webApplicationContext).build();
+    jdbcTemplate.execute("DELETE FROM booking");
+    jdbcTemplate.execute("ALTER TABLE booking ALTER COLUMN id RESTART WITH 1");
     jdbcTemplate.execute("DELETE FROM meeting_type");
     jdbcTemplate.execute("ALTER TABLE meeting_type ALTER COLUMN id RESTART WITH 1");
     clock.setInstant(Instant.parse("2026-12-20T10:00:00Z"));

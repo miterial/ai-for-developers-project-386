@@ -1,6 +1,5 @@
 import {
   Button,
-  Paper,
   Popover,
   SimpleGrid,
   Stack,
@@ -27,6 +26,9 @@ import {
 interface AvailabilityCalendarProps {
   days: AvailabilityDay[];
   viewerTimeZone: string;
+  selectedSlotStartsAt: string | null;
+  onSelectSlot: (slot: Slot, date: string) => void;
+  onDayOpen: (date: string) => void;
 }
 
 interface CalendarMonth {
@@ -73,6 +75,9 @@ function getMonths(days: AvailabilityDay[]): CalendarMonth[] {
 export default function AvailabilityCalendar({
   days,
   viewerTimeZone,
+  selectedSlotStartsAt,
+  onSelectSlot,
+  onDayOpen,
 }: AvailabilityCalendarProps) {
   const [openDate, setOpenDate] = useState<string | null>(null);
   const openDateRef = useRef<string | null>(null);
@@ -91,7 +96,12 @@ export default function AvailabilityCalendar({
   };
 
   const toggleDay = (date: string) => {
-    setOpenDay(openDateRef.current === date ? null : date);
+    if (openDateRef.current === date) {
+      setOpenDay(null);
+      return;
+    }
+    onDayOpen(date);
+    setOpenDay(date);
   };
 
   const dismiss = (date: string) => {
@@ -99,6 +109,12 @@ export default function AvailabilityCalendar({
       return;
     }
     setOpenDay(null);
+    dayButtons.current.get(date)?.focus();
+  };
+
+  const selectSlot = (slot: Slot, date: string) => {
+    setOpenDay(null);
+    onSelectSlot(slot, date);
     dayButtons.current.get(date)?.focus();
   };
 
@@ -120,6 +136,8 @@ export default function AvailabilityCalendar({
           aria-label={`${fullDate} — no free slots`}
           p={4}
           h="100%"
+          w="100%"
+          style={{ minWidth: 0 }}
         >
           <Stack gap={0} align="center">
             <Text size="sm" fw={600}>
@@ -162,6 +180,8 @@ export default function AvailabilityCalendar({
             onClick={() => toggleDay(date)}
             p={4}
             h="100%"
+            w="100%"
+            style={{ minWidth: 0 }}
           >
             <Stack gap={0} align="center">
               <Text size="sm" fw={600}>
@@ -180,25 +200,30 @@ export default function AvailabilityCalendar({
               Times shown in your time zone: {viewerTimeZone}
             </Text>
             <SimpleGrid
-              role="list"
+              role="group"
               aria-label={`Free slots on ${heading}`}
               cols={{ base: 2, sm: 3, md: 4 }}
               spacing="xs"
             >
-              {day.slots.map((slot) => (
-                <Paper
-                  key={slot.startsAt}
-                  role="listitem"
-                  aria-label={slotAccessibleName(slot, viewerTimeZone)}
-                  withBorder
-                  p="xs"
-                  radius="sm"
-                >
-                  <Text size="sm">
+              {day.slots.map((slot) => {
+                const selected = selectedSlotStartsAt === slot.startsAt;
+                return (
+                  <Button
+                    key={slot.startsAt}
+                    type="button"
+                    variant={selected ? 'filled' : 'default'}
+                    aria-pressed={selected}
+                    aria-label={slotAccessibleName(slot, viewerTimeZone)}
+                    onClick={() => selectSlot(slot, date)}
+                    h="auto"
+                    py="xs"
+                    px="xs"
+                    fw={400}
+                  >
                     {formatSlotLabel(slot, date, viewerTimeZone)}
-                  </Text>
-                </Paper>
-              ))}
+                  </Button>
+                );
+              })}
             </SimpleGrid>
           </Stack>
         </Popover.Dropdown>
@@ -207,7 +232,7 @@ export default function AvailabilityCalendar({
   };
 
   return (
-    <Stack gap="xl">
+    <Stack gap="xl" w="100%">
       {months.map((calendarMonth) => {
         const totalDays = daysInMonth(calendarMonth.year, calendarMonth.month);
         const leadingBlanks = mondayFirstWeekdayIndex(
@@ -235,6 +260,7 @@ export default function AvailabilityCalendar({
                   alignItems: 'center',
                   justifyContent: 'center',
                   minHeight: 48,
+                  minWidth: 0,
                   opacity: 0.45,
                 }}
               >
@@ -250,6 +276,7 @@ export default function AvailabilityCalendar({
           <section
             key={calendarMonth.key}
             aria-labelledby={`month-${calendarMonth.key}`}
+            style={{ width: '100%', maxWidth: '100%' }}
           >
             <Stack gap="xs">
               <Title order={2} size="h3" id={`month-${calendarMonth.key}`}>

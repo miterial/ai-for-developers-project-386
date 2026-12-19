@@ -55,6 +55,15 @@ const emptyAvailability = {
   days: availability.days.map((day) => ({ ...day, slots: [] })),
 };
 
+const booking = {
+  id: 1,
+  meetingTypeId: 1,
+  meetingTypeName: 'Intro call',
+  guestName: 'Ada Lovelace',
+  startsAt: '2026-12-21T08:00:00Z',
+  endsAt: '2026-12-21T08:30:00Z',
+};
+
 interface DetailFetchOptions {
   meetingTypeResponse?: () => Response;
   availabilityResponse?: () => Response;
@@ -64,7 +73,7 @@ function stubDetailFetch(options: DetailFetchOptions = {}) {
   const meetingTypeFactory = options.meetingTypeResponse ?? (() => jsonResponse(meetingType));
   const availabilityFactory =
     options.availabilityResponse ?? (() => jsonResponse(availability));
-  const fetchMock = vi.fn((input: RequestInfo | URL) => {
+  const fetchMock = vi.fn((input: RequestInfo | URL, _init?: RequestInit) => {
     const url = String(input);
     if (url === '/api/meeting-types/1') {
       return Promise.resolve(meetingTypeFactory());
@@ -226,7 +235,7 @@ describe('/booking/:meetingTypeId', () => {
   it('shows an error alert and retries both requests', async () => {
     setViewerTimeZone('UTC');
     let failing = true;
-    const fetchMock = vi.fn((input: RequestInfo | URL) => {
+    const fetchMock = vi.fn((input: RequestInfo | URL, _init?: RequestInit) => {
       const url = String(input);
       if (failing && url === '/api/meeting-types/1/slots') {
         return Promise.resolve(jsonResponse({ code: 'internal_error' }, 500));
@@ -293,12 +302,12 @@ describe('/booking/:meetingTypeId', () => {
     expect(within(dialog).getByText('08:00–08:30')).toBeInTheDocument();
     expect(within(dialog).getByText('08:30–09:00')).toBeInTheDocument();
     expect(
-      within(dialog).getByRole('listitem', {
+      within(dialog).getByRole('button', {
         name: 'Monday, 21 December 2026, 08:00–08:30, UTC',
       }),
     ).toBeInTheDocument();
     expect(
-      within(dialog).getByRole('listitem', {
+      within(dialog).getByRole('button', {
         name: 'Monday, 21 December 2026, 08:30–09:00, UTC',
       }),
     ).toBeInTheDocument();
@@ -323,7 +332,7 @@ describe('/booking/:meetingTypeId', () => {
     ).toBeInTheDocument();
     expect(within(dialog).getByText('Sun 20 Dec, 22:00–22:30')).toBeInTheDocument();
     expect(
-      within(dialog).getByRole('listitem', {
+      within(dialog).getByRole('button', {
         name: 'Sunday, 20 December 2026, 22:00–22:30, Pacific/Honolulu',
       }),
     ).toBeInTheDocument();
@@ -410,4 +419,373 @@ describe('/booking/:meetingTypeId', () => {
       within(dialog).queryByRole('heading', { name: 'Monday, 21 December 2026' }),
     ).not.toBeInTheDocument();
   });
+
+  it('selects a slot, marks it pressed, closes the popover and returns focus to the day', async () => {
+    setViewerTimeZone('UTC');
+    stubDetailFetch();
+
+    renderAt('/booking/1');
+    await screen.findByRole('heading', { name: 'Intro call' });
+    const dayButton = screen.getByRole('button', {
+      name: 'Monday, 21 December 2026, 2 slots',
+    });
+
+    fireEvent.click(dayButton);
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.click(
+      within(dialog).getByRole('button', {
+        name: 'Monday, 21 December 2026, 08:00–08:30, UTC',
+      }),
+    );
+
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+    expect(dayButton).toHaveFocus();
+    const nameInput = screen.getByRole('textbox', { name: 'Your name' });
+    expect(nameInput).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Confirm booking' })).toBeInTheDocument();
+
+    fireEvent.click(dayButton);
+    const reopened = await screen.findByRole('dialog');
+    expect(
+      within(reopened).getByRole('button', {
+        name: 'Monday, 21 December 2026, 08:00–08:30, UTC',
+      }),
+    ).toHaveAttribute('aria-pressed', 'true');
+    expect(
+      within(reopened).getByRole('button', {
+        name: 'Monday, 21 December 2026, 08:30–09:00, UTC',
+      }),
+    ).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  it('clears the selected slot and submission error when changing day or slot while keeping the name', async () => {
+    setViewerTimeZone('UTC');
+    const baseFetch = stubDetailFetch();
+    const fetchMock = vi.fn((input: RequestInfo | URL, _init?: RequestInit) => {
+      if (String(input) === '/api/bookings') {
+        return Promise.resolve(
+          jsonResponse(
+            {
+              code: 'validation_failed',
+              title: 'Validation failed',
+              detail: 'Request validation failed',
+              errors: { startsAt: 'Start time is not an available slot' },
+            },
+            400,
+          ),
+        );
+      }
+      return baseFetch(input);
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    renderAt('/booking/1');
+    await screen.findByRole('heading', { name: 'Intro call' });
+    const mondayButton = screen.getByRole('button', {
+      name: 'Monday, 21 December 2026, 2 slots',
+    });
+    fireEvent.click(mondayButton);
+    let dialog = await screen.findByRole('dialog');
+    fireEvent.click(
+      within(dialog).getByRole('button', {
+        name: 'Monday, 21 December 2026, 08:00–08:30, UTC',
+      }),
+    );
+    const nameInput = screen.getByRole('textbox', { name: 'Your name' });
+    fireEvent.change(nameInput, { target: { value: 'Ada Lovelace' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm booking' }));
+    expect(await screen.findByText('Start time is not an available slot')).toBeInTheDocument();
+
+    fireEvent.click(mondayButton);
+    dialog = await screen.findByRole('dialog');
+    fireEvent.click(
+      within(dialog).getByRole('button', {
+        name: 'Monday, 21 December 2026, 08:30–09:00, UTC',
+      }),
+    );
+    expect(screen.getByRole('textbox', { name: 'Your name' })).toHaveValue('Ada Lovelace');
+    expect(screen.queryByText('Start time is not an available slot')).not.toBeInTheDocument();
+
+    fireEvent.click(mondayButton);
+    dialog = await screen.findByRole('dialog');
+    expect(
+      within(dialog).getByRole('button', {
+        name: 'Monday, 21 December 2026, 08:30–09:00, UTC',
+      }),
+    ).toHaveAttribute('aria-pressed', 'true');
+    expect(
+      within(dialog).getByRole('button', {
+        name: 'Monday, 21 December 2026, 08:00–08:30, UTC',
+      }),
+    ).toHaveAttribute('aria-pressed', 'false');
+    fireEvent.keyDown(dialog, { key: 'Escape', code: 'Escape' });
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm booking' }));
+    expect(await screen.findByText('Start time is not an available slot')).toBeInTheDocument();
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Tuesday, 22 December 2026, 1 slot' }),
+    );
+    await screen.findByRole('dialog');
+    expect(screen.queryByRole('textbox', { name: 'Your name' })).not.toBeInTheDocument();
+    expect(screen.queryByText('Start time is not an available slot')).not.toBeInTheDocument();
+    fireEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', {
+        name: 'Tuesday, 22 December 2026, 08:00–08:30, UTC',
+      }),
+    );
+    expect(screen.getByRole('textbox', { name: 'Your name' })).toHaveValue('Ada Lovelace');
+  });
+
+  it('validates the guest name on the client before submitting', async () => {
+    setViewerTimeZone('UTC');
+    const fetchMock = stubDetailFetch();
+
+    renderAt('/booking/1');
+    await screen.findByRole('heading', { name: 'Intro call' });
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Monday, 21 December 2026, 2 slots' }),
+    );
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.click(
+      within(dialog).getByRole('button', {
+        name: 'Monday, 21 December 2026, 08:00–08:30, UTC',
+      }),
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm booking' }));
+    expect(await screen.findByText('Name is required')).toBeInTheDocument();
+
+    fireEvent.change(screen.getByRole('textbox', { name: 'Your name' }), {
+      target: { value: '   ' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm booking' }));
+    expect(await screen.findByText('Name is required')).toBeInTheDocument();
+
+    fireEvent.change(screen.getByRole('textbox', { name: 'Your name' }), {
+      target: { value: 'a'.repeat(201) },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm booking' }));
+    expect(
+      await screen.findByText('Name must be at most 200 characters'),
+    ).toBeInTheDocument();
+
+    expect(fetchMock.mock.calls.some(([input]) => String(input) === '/api/bookings')).toBe(false);
+  });
+
+  it('shows server guest name errors under the field and other field errors near the calendar', async () => {
+    setViewerTimeZone('UTC');
+    const baseFetch = stubDetailFetch();
+    const fetchMock = vi.fn((input: RequestInfo | URL, _init?: RequestInit) => {
+      if (String(input) === '/api/bookings') {
+        return Promise.resolve(
+          jsonResponse(
+            {
+              code: 'validation_failed',
+              title: 'Validation failed',
+              detail: 'Request validation failed',
+              errors: {
+                guestName: 'Name is not acceptable',
+                startsAt: 'Start time is not an available slot',
+              },
+            },
+            400,
+          ),
+        );
+      }
+      return baseFetch(input);
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    renderAt('/booking/1');
+    await screen.findByRole('heading', { name: 'Intro call' });
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Monday, 21 December 2026, 2 slots' }),
+    );
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.click(
+      within(dialog).getByRole('button', {
+        name: 'Monday, 21 December 2026, 08:00–08:30, UTC',
+      }),
+    );
+    fireEvent.change(screen.getByRole('textbox', { name: 'Your name' }), {
+      target: { value: 'Ada Lovelace' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm booking' }));
+
+    expect(await screen.findByText('Name is not acceptable')).toBeInTheDocument();
+    expect(screen.getByText('Start time is not an available slot')).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'Your name' })).toHaveValue('Ada Lovelace');
+  });
+
+  it('submits the trimmed name and selected slot and shows confirmation in place', async () => {
+    setViewerTimeZone('UTC');
+    let resolvePost: ((response: Response) => void) | undefined;
+    const baseFetch = stubDetailFetch();
+    const fetchMock = vi.fn((input: RequestInfo | URL, _init?: RequestInit) => {
+      if (String(input) === '/api/bookings') {
+        return new Promise<Response>((resolve) => {
+          resolvePost = resolve;
+        });
+      }
+      return baseFetch(input);
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    renderAt('/booking/1');
+    await screen.findByRole('heading', { name: 'Intro call' });
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Monday, 21 December 2026, 2 slots' }),
+    );
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.click(
+      within(dialog).getByRole('button', {
+        name: 'Monday, 21 December 2026, 08:00–08:30, UTC',
+      }),
+    );
+    fireEvent.change(screen.getByRole('textbox', { name: 'Your name' }), {
+      target: { value: '  Ada Lovelace  ' },
+    });
+
+    const confirmButton = screen.getByRole('button', { name: 'Confirm booking' });
+    fireEvent.click(confirmButton);
+    expect(confirmButton).toBeDisabled();
+    expect(confirmButton).toHaveAttribute('aria-busy', 'true');
+
+    const postCall = fetchMock.mock.calls.find(([input]) => String(input) === '/api/bookings');
+    expect(postCall).toBeDefined();
+    const [, init] = postCall!;
+    expect(init?.method).toBe('POST');
+    expect(init?.headers).toEqual({ 'Content-Type': 'application/json' });
+    expect(JSON.parse(String(init?.body))).toEqual({
+      meetingTypeId: 1,
+      guestName: 'Ada Lovelace',
+      startsAt: '2026-12-21T08:00:00Z',
+    });
+
+    await act(async () => {
+      resolvePost?.(jsonResponse(booking, 201));
+    });
+
+    expect(
+      await screen.findByRole('heading', { name: "You're booked!" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Intro call')).toBeInTheDocument();
+    expect(screen.getByText('Monday, 21 December 2026')).toBeInTheDocument();
+    expect(screen.getByText('08:00–08:30')).toBeInTheDocument();
+    expect(screen.getByText('Times shown in your time zone: UTC')).toBeInTheDocument();
+    expect(screen.getByText('Ada Lovelace')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Book another meeting' })).toHaveAttribute(
+      'href',
+      '/booking',
+    );
+    expect(screen.getByRole('link', { name: 'Back to home' })).toHaveAttribute('href', '/');
+    expect(
+      screen.queryByRole('button', { name: 'Monday, 21 December 2026, 2 slots' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('does not restore confirmation after a reload or revisit', async () => {
+    setViewerTimeZone('UTC');
+    const baseFetch = stubDetailFetch();
+    const fetchMock = vi.fn((input: RequestInfo | URL, _init?: RequestInit) => {
+      if (String(input) === '/api/bookings') {
+        return Promise.resolve(jsonResponse(booking, 201));
+      }
+      return baseFetch(input);
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const view = renderAt('/booking/1');
+    await screen.findByRole('heading', { name: 'Intro call' });
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Monday, 21 December 2026, 2 slots' }),
+    );
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.click(
+      within(dialog).getByRole('button', {
+        name: 'Monday, 21 December 2026, 08:00–08:30, UTC',
+      }),
+    );
+    fireEvent.change(screen.getByRole('textbox', { name: 'Your name' }), {
+      target: { value: 'Ada Lovelace' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm booking' }));
+    await screen.findByRole('heading', { name: "You're booked!" });
+
+    view.unmount();
+    stubDetailFetch();
+    renderAt('/booking/1');
+    expect(
+      await screen.findByRole('heading', { name: 'Intro call' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: "You're booked!" })).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['network', () => Promise.reject(new Error('network down'))],
+    ['5xx', () => Promise.resolve(jsonResponse({ code: 'internal_error' }, 500))],
+  ])(
+    'shows a retry alert on submit %s error while preserving selection and name',
+    async (_label, failedResponse) => {
+      setViewerTimeZone('UTC');
+      let attempts = 0;
+      const baseFetch = stubDetailFetch();
+      const fetchMock = vi.fn((input: RequestInfo | URL, _init?: RequestInit) => {
+        if (String(input) === '/api/bookings') {
+          attempts += 1;
+          if (attempts === 1) {
+            return failedResponse();
+          }
+          return Promise.resolve(jsonResponse(booking, 201));
+        }
+        return baseFetch(input);
+      });
+      vi.stubGlobal('fetch', fetchMock);
+
+      renderAt('/booking/1');
+      await screen.findByRole('heading', { name: 'Intro call' });
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Monday, 21 December 2026, 2 slots' }),
+      );
+      const dialog = await screen.findByRole('dialog');
+      fireEvent.click(
+        within(dialog).getByRole('button', {
+          name: 'Monday, 21 December 2026, 08:00–08:30, UTC',
+        }),
+      );
+      fireEvent.change(screen.getByRole('textbox', { name: 'Your name' }), {
+        target: { value: 'Ada Lovelace' },
+      });
+      fireEvent.click(screen.getByRole('button', { name: 'Confirm booking' }));
+
+      expect(await screen.findByText('Could not confirm booking')).toBeInTheDocument();
+      expect(screen.getByRole('textbox', { name: 'Your name' })).toHaveValue('Ada Lovelace');
+
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Monday, 21 December 2026, 2 slots' }),
+      );
+      const reopened = await screen.findByRole('dialog');
+      expect(
+        within(reopened).getByRole('button', {
+          name: 'Monday, 21 December 2026, 08:00–08:30, UTC',
+        }),
+      ).toHaveAttribute('aria-pressed', 'true');
+      fireEvent.keyDown(reopened, { key: 'Escape', code: 'Escape' });
+      await waitFor(() => {
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      });
+
+      fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+      expect(
+        await screen.findByRole('heading', { name: "You're booked!" }),
+      ).toBeInTheDocument();
+      expect(attempts).toBe(2);
+    },
+  );
 });
