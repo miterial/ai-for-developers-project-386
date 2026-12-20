@@ -23,6 +23,8 @@ mise run backend  # Start the backend on http://localhost:8080
 mise run frontend # Start the frontend on http://localhost:5173
 mise run lint     # Lint the backend and the frontend
 mise run test     # Run the backend and frontend tests
+mise run browser-install # Install Chromium for the real-app browser scenario
+mise run test-e2e # Run the browser scenario against real backend and frontend
 mise run generate # Compile TypeSpec into OpenAPI and the frontend client SDK
 mise run check-contract # Verify generated artifacts and frontend SDK usage
 mise run check    # Run every gate; this is what CI runs
