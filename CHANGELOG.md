@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.0](https://github.com/miterial/ai-for-developers-project-386/compare/v0.2.0...v0.3.0) (2026-12-20)
+
+
+### Features
+
+* **#24:** polish meeting types and slot picker UI ([c483ddd](https://github.com/miterial/ai-for-developers-project-386/commit/c483ddd4a541a8c32fbf2879689c4ee2f8909815))
+
 ## [0.2.0](https://github.com/miterial/ai-for-developers-project-386/compare/v0.1.0...v0.2.0) (2026-12-20)
 
 
