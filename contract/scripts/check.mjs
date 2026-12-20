@@ -93,6 +93,7 @@ function compareDirectory(expectedDir, actualDir, label) {
 
 const productionExtensions = new Set(['.ts', '.tsx', '.js', '.jsx']);
 const fetchTransportPath = path.join(frontendSrcDir, 'api', 'httpTransport.ts');
+const apiAdapterPath = path.join(frontendSrcDir, 'api', 'meetingTypes.ts');
 const directRequestPatterns = [
   {
     label: 'direct request to /api bypassing the generated SDK',
@@ -109,7 +110,29 @@ const directRequestPatterns = [
     pattern: /\bnew\s+XMLHttpRequest\b/,
     transportAllowed: true,
   },
+  {
+    label: 'direct WebSocket usage bypassing the generated SDK',
+    pattern: /\bnew\s+WebSocket\b/,
+    transportAllowed: false,
+  },
+  {
+    label: 'direct EventSource usage bypassing the generated SDK',
+    pattern: /\bnew\s+EventSource\b/,
+    transportAllowed: false,
+  },
+  {
+    label: 'direct navigator.sendBeacon call bypassing the generated SDK',
+    pattern: /\bnavigator\s*\.\s*sendBeacon\s*\(/,
+    transportAllowed: false,
+  },
+  {
+    label: 'direct axios usage bypassing the generated SDK',
+    pattern: /\baxios\b/,
+    transportAllowed: false,
+  },
 ];
+const directSdkOperationImportPattern =
+  /(?:from|import)\s*\(?\s*["'][^"']*(?:httpTransport|generated\/src\/api\/[^"']*Operations)[^"']*["']/;
 
 function isProductionSource(file) {
   const relative = path.relative(frontendSrcDir, file).split(path.sep).join('/');
@@ -131,6 +154,7 @@ function checkFrontendApiUsage() {
     const relative = path.relative(repoDir, file).split(path.sep).join('/');
     const content = readFileSync(file, 'utf8');
     const isFetchTransport = file === fetchTransportPath;
+    const isApiAdapter = file === apiAdapterPath;
     for (const { label, pattern, transportAllowed } of directRequestPatterns) {
       if (transportAllowed && isFetchTransport) {
         continue;
@@ -139,13 +163,55 @@ function checkFrontendApiUsage() {
         violations.push(`${relative}: ${label}`);
       }
     }
+    if (!isFetchTransport && !isApiAdapter && directSdkOperationImportPattern.test(content)) {
+      violations.push(
+        `${relative}: imports generated contract operations or transport directly instead of the frontend API adapter`,
+      );
+    }
   }
 
-  const adapterPath = path.join(frontendSrcDir, 'api', 'meetingTypes.ts');
-  if (!existsSync(adapterPath)) {
+  if (!existsSync(apiAdapterPath)) {
     violations.push('frontend/src/api/meetingTypes.ts: API adapter is missing');
-  } else if (!readFileSync(adapterPath, 'utf8').includes('./generated/')) {
-    violations.push('frontend/src/api/meetingTypes.ts: API adapter does not import the generated SDK');
+  } else {
+    const adapterContent = readFileSync(apiAdapterPath, 'utf8');
+    if (!adapterContent.includes('./generated/')) {
+      violations.push('frontend/src/api/meetingTypes.ts: API adapter does not import the generated SDK');
+    }
+    if (!adapterContent.includes('Operations')) {
+      violations.push(
+        'frontend/src/api/meetingTypes.ts: API adapter does not call generated SDK operations',
+      );
+    }
+    if (!adapterContent.includes('apiClientContext')) {
+      violations.push(
+        'frontend/src/api/meetingTypes.ts: API adapter does not use the generated SDK client context',
+      );
+    }
+  }
+
+  const uiDirectory = path.join(frontendSrcDir, 'pages');
+  for (const file of listFiles(uiDirectory).filter(isProductionSource)) {
+    const relative = path.relative(repoDir, file).split(path.sep).join('/');
+    const content = readFileSync(file, 'utf8');
+    const importsContractApi = /from\s+["'][^"']*\/api\//.test(content);
+    const importsAdapter = /from\s+["']\.\.\/api\/meetingTypes["']/.test(content);
+    if (importsContractApi && !importsAdapter) {
+      violations.push(
+        `${relative}: page does not route contract API calls through frontend/src/api/meetingTypes.ts`,
+      );
+    }
+  }
+
+  for (const file of listFiles(path.join(frontendSrcDir, 'components')).filter(isProductionSource)) {
+    const relative = path.relative(repoDir, file).split(path.sep).join('/');
+    const content = readFileSync(file, 'utf8');
+    const importsContractApi = /from\s+["'][^"']*\/api\//.test(content);
+    const importsAdapter = /from\s+["']\.\.\/api\/meetingTypes["']/.test(content);
+    if (importsContractApi && !importsAdapter) {
+      violations.push(
+        `${relative}: component does not route contract API calls through frontend/src/api/meetingTypes.ts`,
+      );
+    }
   }
 
   if (violations.length > 0) {
@@ -214,4 +280,6 @@ if (!succeeded) {
   process.exit(1);
 }
 
-console.log('Contract check passed: OpenAPI document and client SDK are current and valid.');
+console.log(
+  'Contract check passed: OpenAPI document and client SDK are current, valid and used by production frontend code.',
+);
