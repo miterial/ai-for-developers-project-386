@@ -49,7 +49,7 @@ function fullDateFromDayLabel(label) {
 async function createMeetingType(page, { name, description, durationMinutes }) {
   await page.getByLabel('Name', { exact: true }).fill(name);
   await page.getByLabel('Description', { exact: true }).fill(description);
-  await page.getByLabel('Duration', { exact: true }).fill(String(durationMinutes));
+  await page.getByLabel('Duration in minutes', { exact: true }).fill(String(durationMinutes));
   await page.getByRole('button', { name: 'Create meeting type' }).click();
   await expect(page.getByText('Meeting type created')).toBeVisible();
   await expect(page.getByText(name, { exact: true })).toBeVisible();
@@ -71,6 +71,12 @@ async function openDay(page, dayButton) {
   const fullDate = fullDateFromDayLabel(label);
   await dayButton.click();
   await expect(page.getByRole('dialog')).toBeVisible();
+  const hasOverflowingSlotButton = await page.getByRole('dialog').evaluate((dialog) =>
+    Array.from(dialog.querySelectorAll('button')).some(
+      (button) => button.scrollWidth > button.clientWidth + 1,
+    ),
+  );
+  expect(hasOverflowingSlotButton).toBe(false);
   return fullDate;
 }
 
@@ -117,7 +123,11 @@ export async function runScenario({ browser, baseURL, restartBackend }) {
 
   await page.goto('/admin');
   await expect(page.getByRole('heading', { name: 'Calendar owner' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Create meeting type' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Meeting types' })).toBeVisible();
   await expect(page.getByText('No meeting types yet')).toBeVisible();
+  await page.getByRole('button', { name: '30 min' }).click();
+  await expect(page.getByLabel('Duration in minutes', { exact: true })).toHaveValue('30');
 
   await createMeetingType(page, {
     name: fullDayName,

@@ -28,6 +28,12 @@ type FieldErrors = Partial<Record<FieldName, string>>;
 
 const INTEGER_PATTERN = /^-?\d+$/;
 
+const PRESET_DURATIONS = [
+  { minutes: 15, label: '15 min' },
+  { minutes: 30, label: '30 min' },
+  { minutes: 60, label: '1 hour' },
+] as const;
+
 function validateForm(name: string, description: string, duration: string): FieldErrors {
   const errors: FieldErrors = {};
   const trimmedName = name.trim();
@@ -115,126 +121,157 @@ export default function CalendarOwnerMeetingTypesPage() {
 
   return (
     <CalendarOwnerLayout active="meeting-types">
-      <Card
-        withBorder
-        padding="lg"
-        radius="md"
-        component="form"
-        onSubmit={(event) => {
-          event.preventDefault();
-          handleSubmit();
-        }}
+      <Stack
+        component="section"
+        aria-labelledby="create-meeting-type-heading"
+        gap="md"
       >
-        <Stack gap="md">
-          <Title order={2} size="h3">
-            Create meeting type
-          </Title>
-          <TextInput
-            label="Name"
-            value={name}
-            error={errors.name}
-            onChange={(event) => {
-              setName(event.currentTarget.value);
-              setErrors((current) => ({ ...current, name: undefined }));
-            }}
-          />
-          <Textarea
-            label="Description"
-            description="Optional"
-            value={description}
-            error={errors.description}
-            onChange={(event) => {
-              setDescription(event.currentTarget.value);
-              setErrors((current) => ({ ...current, description: undefined }));
-            }}
-          />
-          <NumberInput
-            label="Duration"
-            description="Must fit the 09:00–18:00 working day"
-            value={duration}
-            error={errors.durationMinutes}
-            onChange={(value) => {
-              setDuration(String(value));
-              setErrors((current) => ({ ...current, durationMinutes: undefined }));
-            }}
-          />
-          <Button
-            type="button"
-            loading={submitting}
-            disabled={submitting}
-            onClick={() => void handleSubmit()}
-          >
-            Create meeting type
-          </Button>
-        </Stack>
-      </Card>
-
-      {successMessage !== null && (
-        <Alert color="green" role="status">
-          <Text>{successMessage}</Text>
-        </Alert>
-      )}
-
-      {submitError && (
-        <Alert color="red" title="Could not create meeting type">
-          <Stack gap="sm" align="flex-start">
-            <Text>Something went wrong while creating the meeting type.</Text>
-            <Button
-              variant="light"
-              color="red"
-              loading={submitting}
-              disabled={submitting}
-              onClick={() => void handleSubmit()}
-            >
-              Retry
-            </Button>
+        <Title order={2} size="h3" id="create-meeting-type-heading">
+          Create meeting type
+        </Title>
+        <Card
+          withBorder
+          padding="lg"
+          radius="md"
+          component="form"
+          onSubmit={(event) => {
+            event.preventDefault();
+            handleSubmit();
+          }}
+        >
+          <Stack gap="md">
+            <TextInput
+              label="Name"
+              value={name}
+              error={errors.name}
+              onChange={(event) => {
+                setName(event.currentTarget.value);
+                setErrors((current) => ({ ...current, name: undefined }));
+              }}
+            />
+            <Textarea
+              label="Description"
+              description="Optional"
+              value={description}
+              error={errors.description}
+              onChange={(event) => {
+                setDescription(event.currentTarget.value);
+                setErrors((current) => ({ ...current, description: undefined }));
+              }}
+            />
+            <NumberInput
+              label="Duration in minutes"
+              description="Must fit the 09:00–18:00 working day"
+              value={duration}
+              error={errors.durationMinutes}
+              onChange={(value) => {
+                setDuration(String(value));
+                setErrors((current) => ({ ...current, durationMinutes: undefined }));
+              }}
+            />
+            <Group gap="xs" role="group" aria-label="Preset durations">
+              {PRESET_DURATIONS.map((preset) => (
+                <Button
+                  key={preset.minutes}
+                  type="button"
+                  variant="light"
+                  size="xs"
+                  onClick={() => {
+                    setDuration(String(preset.minutes));
+                    setErrors((current) => ({ ...current, durationMinutes: undefined }));
+                  }}
+                >
+                  {preset.label}
+                </Button>
+              ))}
+            </Group>
+            <Group justify="flex-end">
+              <Button
+                type="button"
+                size="sm"
+                loading={submitting}
+                disabled={submitting}
+                onClick={() => void handleSubmit()}
+              >
+                Create meeting type
+              </Button>
+            </Group>
           </Stack>
-        </Alert>
-      )}
+        </Card>
 
-      {listState.status === 'loading' && (
-        <Stack role="status" aria-label="Loading meeting types" gap="md">
-          <Skeleton height={96} radius="md" />
-          <Skeleton height={96} radius="md" />
-        </Stack>
-      )}
+        {successMessage !== null && (
+          <Alert color="green" role="status">
+            <Text>{successMessage}</Text>
+          </Alert>
+        )}
 
-      {listState.status === 'error' && (
-        <Alert color="red" title="Could not load meeting types">
-          <Stack gap="sm" align="flex-start">
-            <Text>Something went wrong while loading meeting types.</Text>
-            <Button variant="light" color="red" onClick={reloadList}>
-              Retry
-            </Button>
+        {submitError && (
+          <Alert color="red" title="Could not create meeting type">
+            <Stack gap="sm" align="flex-start">
+              <Text>Something went wrong while creating the meeting type.</Text>
+              <Button
+                variant="light"
+                color="red"
+                loading={submitting}
+                disabled={submitting}
+                onClick={() => void handleSubmit()}
+              >
+                Retry
+              </Button>
+            </Stack>
+          </Alert>
+        )}
+      </Stack>
+
+      <Stack component="section" aria-labelledby="meeting-types-heading" gap="md">
+        <Title order={2} size="h3" id="meeting-types-heading">
+          Meeting types
+        </Title>
+
+        {listState.status === 'loading' && (
+          <Stack role="status" aria-label="Loading meeting types" gap="md">
+            <Skeleton height={96} radius="md" />
+            <Skeleton height={96} radius="md" />
           </Stack>
-        </Alert>
-      )}
+        )}
 
-      {listState.status === 'success' && listState.data.length === 0 && (
-        <Text>No meeting types yet</Text>
-      )}
+        {listState.status === 'error' && (
+          <Alert color="red" title="Could not load meeting types">
+            <Stack gap="sm" align="flex-start">
+              <Text>Something went wrong while loading meeting types.</Text>
+              <Button variant="light" color="red" onClick={reloadList}>
+                Retry
+              </Button>
+            </Stack>
+          </Alert>
+        )}
 
-      {listState.status === 'success' && listState.data.length > 0 && (
-        <Stack gap="md">
-          {listState.data.map((meetingType) => (
-            <Card key={meetingType.id} withBorder padding="lg" radius="md">
-              <Stack gap="xs">
-                <Group justify="space-between" align="flex-start" wrap="nowrap">
-                  <Text fw={600} size="lg">
-                    {meetingType.name}
-                  </Text>
-                  <Badge variant="light">{meetingType.durationMinutes} min</Badge>
-                </Group>
-                {meetingType.description !== null && (
-                  <Text size="sm" c="dimmed">
-                    {meetingType.description}
-                  </Text>
-                )}
-              </Stack>
-            </Card>
-          ))}
-        </Stack>
-      )}
+        {listState.status === 'success' && listState.data.length === 0 && (
+          <Text>No meeting types yet</Text>
+        )}
+
+        {listState.status === 'success' && listState.data.length > 0 && (
+          <Stack gap="md">
+            {listState.data.map((meetingType) => (
+              <Card key={meetingType.id} withBorder padding="lg" radius="md">
+                <Stack gap="xs">
+                  <Group justify="space-between" align="flex-start" wrap="nowrap">
+                    <Text fw={600} size="lg">
+                      {meetingType.name}
+                    </Text>
+                    <Badge variant="light">{meetingType.durationMinutes} min</Badge>
+                  </Group>
+                  {meetingType.description !== null && (
+                    <Text size="sm" c="dimmed">
+                      {meetingType.description}
+                    </Text>
+                  )}
+                </Stack>
+              </Card>
+            ))}
+          </Stack>
+        )}
+      </Stack>
     </CalendarOwnerLayout>
   );
 }

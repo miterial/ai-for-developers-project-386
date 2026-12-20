@@ -167,7 +167,7 @@ export default function SlotCalendar({
         opened={openDate === date}
         position="bottom-start"
         offset={8}
-        width={isNarrow ? 'calc(100vw - 2rem)' : 360}
+        width={isNarrow ? 'calc(100vw - 2rem)' : 420}
         transitionProps={{ duration: 0 }}
         middlewares={{ size: true }}
         onDismiss={() => dismiss(date)}
@@ -208,7 +208,7 @@ export default function SlotCalendar({
             <SimpleGrid
               role="group"
               aria-label={`Free slots on ${heading}`}
-              cols={{ base: 2, sm: 3, md: 4 }}
+              cols={{ base: 2, sm: 3 }}
               spacing="xs"
             >
               {day.slots.map((slot) => {
@@ -225,6 +225,13 @@ export default function SlotCalendar({
                     py="xs"
                     px="xs"
                     fw={400}
+                    styles={{
+                      label: {
+                        whiteSpace: 'normal',
+                        textAlign: 'center',
+                        lineHeight: 1.2,
+                      },
+                    }}
                   >
                     {formatSlotLabel(slot, date, viewerTimeZone)}
                   </Button>
