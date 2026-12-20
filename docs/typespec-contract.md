@@ -31,10 +31,14 @@ change `contract/main.tsp` (or `contract/tspconfig.yaml`) and run
 into a temporary directory, compares every generated file byte-for-byte with
 the checked-in OpenAPI document and SDK—including missing, modified, deleted
 and unexpected untracked files—validates the OpenAPI document, and checks that
-production frontend code calls the API only through the generated SDK. Test
-code may still stub `fetch` beneath the SDK. The same gate also compiles and
-tests the generated TypeScript SDK as part of the frontend typecheck and
-Vitest suite.
+production frontend code calls the API only through the generated SDK. The SDK
+usage check inspects every production file, rejects direct `/api` paths,
+`fetch`, `XMLHttpRequest`, other hand-written request APIs and direct generated
+operation imports outside the adapter, and confirms that pages and the API
+adapter route contract calls through `api/meetingTypes.ts` and the generated
+SDK. Test code may still stub `fetch` beneath the SDK. The same gate also
+compiles and tests the generated TypeScript SDK as part of the frontend
+typecheck and Vitest suite.
 
 ## Frontend adapter
 
@@ -50,7 +54,13 @@ operations; it contains no contract paths or request/response types.
 There is no suitable TypeSpec server generator for Java/Spring Boot (the
 available server emitters target other runtimes), so server artifacts are not
 generated. The Spring backend remains hand-written against the same contract
-and is covered by HTTP integration tests; real-server contract-conformance
-tests are tracked separately. If a suitable server generator is adopted later,
-its output must be produced by the same `mise run generate` command so the
-single-command, stale-checked workflow stays intact.
+and is covered by HTTP integration tests. Real-server contract conformance is
+checked by `backend/src/test/java/com/example/booking/ContractConformanceTest.java`:
+it starts the Spring Boot application on a real HTTP port and compares the
+status codes, required headers, content types and JSON bodies for every
+operation (success and error cases) against the generated OpenAPI document
+using `OpenApiContract`. Because these tests are part of the backend Maven test
+suite, `mise run test` and `mise run check` run them on every quality gate. If a
+suitable server generator is adopted later, its output must be produced by the
+same `mise run generate` command so the single-command, stale-checked workflow
+stays intact.
