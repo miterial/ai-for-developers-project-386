@@ -53,6 +53,20 @@ mise run test-e2e        # прогнать сценарий на реальны
 останавливает процессы и удаляет временную базу. Каталог `data/` разработчика не
 затрагивается. Сценарий входит в `mise run check`.
 
+## Релизы
+
+Релизы автоматизированы через [release-please](https://github.com/googleapis/release-please)
+и Conventional Commits. Конфигурация находится в `release-please-config.json`, текущая
+версия — в `.release-please-manifest.json` и `version.txt` (стартовая версия `0.1.0`).
+
+Workflow `.github/workflows/release-please.yml` запускается при пуше в ветку `main` и
+вручную через `workflow_dispatch`. Release-please анализирует Conventional Commits и создаёт
+или обновляет release PR с изменениями `CHANGELOG.md`, `version.txt` и
+`.release-please-manifest.json`. После мержа release PR обновлённые changelog и версия
+попадают в `main`, а release-please создаёт тег и GitHub Release для новой версии.
+Дополнительные секреты не требуются: workflow использует встроенный `GITHUB_TOKEN` с
+минимальными правами `contents: write` и `pull-requests: write`.
+
 ## Контракт API
 
 REST API описан на TypeSpec в `contract/main.tsp`. Единая команда `mise run generate`
