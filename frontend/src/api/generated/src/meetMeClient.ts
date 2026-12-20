@@ -15,14 +15,14 @@ import {
   type MeetingTypesClientOptions,
 } from "./api/meetingTypesClient/meetingTypesClientContext.js";
 import {
-  availability,
-  AvailabilityOptions,
   create,
   CreateOptions,
   get,
   GetOptions,
   list,
   ListOptions,
+  slots,
+  SlotsOptions,
 } from "./api/meetingTypesClient/meetingTypesClientOperations.js";
 import type { MeetMeClientOptions } from "./api/meetMeClientContext.js";
 import { BookingDraft, MeetingTypeDraft } from "./models/models.js";
@@ -97,9 +97,9 @@ export class MeetingTypesClient {
    * days.
    *
    * @param {number} id
-   * @param {AvailabilityOptions} [options]
+   * @param {SlotsOptions} [options]
    */
-  async availability(id: number, options?: AvailabilityOptions) {
-    return availability(this.#context, id, options);
+  async slots(id: number, options?: SlotsOptions) {
+    return slots(this.#context, id, options);
   }
 }

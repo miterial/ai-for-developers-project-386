@@ -1,11 +1,11 @@
 import type {
-  Availability,
-  AvailabilityDay,
   Booking,
   BookingDraft,
   MeetingType,
   MeetingTypeDraft,
   Slot,
+  SlotCalendar,
+  SlotDay,
 } from "../models.js";
 
 export function decodeBase64(value: string): Uint8Array | undefined {
@@ -129,26 +129,26 @@ export function decodeBase64(value: string): Uint8Array | undefined {
     return {
     name: input_.name,description: input_.description,durationMinutes: input_.durationMinutes
   }!;
-}export function jsonAvailabilityToTransportTransform(
-  input_?: Availability | null,
+}export function jsonSlotCalendarToTransportTransform(
+  input_?: SlotCalendar | null,
 ): any {
   if(!input_) {
     return input_ as any;
   }
     return {
-    timeZone: input_.timeZone,days: jsonArrayAvailabilityDayToTransportTransform(input_.days)
+    timeZone: input_.timeZone,days: jsonArraySlotDayToTransportTransform(input_.days)
   }!;
-}export function jsonAvailabilityToApplicationTransform(
+}export function jsonSlotCalendarToApplicationTransform(
   input_?: any,
-): Availability {
+): SlotCalendar {
   if(!input_) {
     return input_ as any;
   }
     return {
-    timeZone: input_.timeZone,days: jsonArrayAvailabilityDayToApplicationTransform(input_.days)
+    timeZone: input_.timeZone,days: jsonArraySlotDayToApplicationTransform(input_.days)
   }!;
-}export function jsonArrayAvailabilityDayToTransportTransform(
-  items_?: Array<AvailabilityDay> | null,
+}export function jsonArraySlotDayToTransportTransform(
+  items_?: Array<SlotDay> | null,
 ): any {
   if(!items_) {
     return items_ as any;
@@ -156,37 +156,33 @@ export function decodeBase64(value: string): Uint8Array | undefined {
   const _transformedArray = [];
 
   for (const item of items_ ?? []) {
-    const transformedItem = jsonAvailabilityDayToTransportTransform(item as any);
+    const transformedItem = jsonSlotDayToTransportTransform(item as any);
     _transformedArray.push(transformedItem);
   }
 
   return _transformedArray as any;
-}export function jsonArrayAvailabilityDayToApplicationTransform(
+}export function jsonArraySlotDayToApplicationTransform(
   items_?: any,
-): Array<AvailabilityDay> {
+): Array<SlotDay> {
   if(!items_) {
     return items_ as any;
   }
   const _transformedArray = [];
 
   for (const item of items_ ?? []) {
-    const transformedItem = jsonAvailabilityDayToApplicationTransform(item as any);
+    const transformedItem = jsonSlotDayToApplicationTransform(item as any);
     _transformedArray.push(transformedItem);
   }
 
   return _transformedArray as any;
-}export function jsonAvailabilityDayToTransportTransform(
-  input_?: AvailabilityDay | null,
-): any {
+}export function jsonSlotDayToTransportTransform(input_?: SlotDay | null): any {
   if(!input_) {
     return input_ as any;
   }
     return {
     date: input_.date,slots: jsonArraySlotToTransportTransform(input_.slots)
   }!;
-}export function jsonAvailabilityDayToApplicationTransform(
-  input_?: any,
-): AvailabilityDay {
+}export function jsonSlotDayToApplicationTransform(input_?: any): SlotDay {
   if(!input_) {
     return input_ as any;
   }

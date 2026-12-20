@@ -41,6 +41,10 @@ public abstract class ApiIntegrationTest {
     return post(path).contentType(MediaType.APPLICATION_JSON).content(json);
   }
 
+  protected RequestBuilder postWithContentType(String path, MediaType contentType, String body) {
+    return post(path).contentType(contentType).content(body);
+  }
+
   protected RequestBuilder getPath(String path) {
     return get(path);
   }

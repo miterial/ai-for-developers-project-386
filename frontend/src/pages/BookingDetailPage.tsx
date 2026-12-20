@@ -15,25 +15,25 @@ import { Link, useParams } from 'react-router';
 import {
   BookingValidationError,
   createBooking,
-  fetchAvailability,
   fetchMeetingType,
+  fetchSlots,
   MeetingTypeNotFoundError,
   SlotUnavailableError,
-  type Availability,
   type Booking,
   type MeetingType,
   type Slot,
+  type SlotCalendar as SlotCalendarData,
 } from '../api/meetingTypes';
-import AvailabilityCalendar from '../components/AvailabilityCalendar';
+import SlotCalendar from '../components/SlotCalendar';
 import {
   formatInstantFullDate,
-  formatInstantTime,
+  formatInstantTimeRange,
   getViewerTimeZone,
 } from '../lib/dateTime';
 
 type DetailState =
   | { status: 'loading' }
-  | { status: 'success'; meetingType: MeetingType; availability: Availability }
+  | { status: 'success'; meetingType: MeetingType; slotCalendar: SlotCalendarData }
   | { status: 'not-found' }
   | { status: 'error' };
 
@@ -73,10 +73,10 @@ export default function BookingDetailPage() {
     setSubmitFailed(false);
     setSubmitting(false);
     setConfirmedBooking(null);
-    Promise.all([fetchMeetingType(id), fetchAvailability(id)])
-      .then(([meetingType, availability]) => {
+    Promise.all([fetchMeetingType(id), fetchSlots(id)])
+      .then(([meetingType, slotCalendar]) => {
         if (active) {
-          setState({ status: 'success', meetingType, availability });
+          setState({ status: 'success', meetingType, slotCalendar });
         }
       })
       .catch((error: unknown) => {
@@ -148,11 +148,11 @@ export default function BookingDetailPage() {
         setSelectedDate(null);
         setClosePopupToken((value) => value + 1);
         setConflictDetail(error.detail);
-        await fetchAvailability(id)
-          .then((availability) => {
+        await fetchSlots(id)
+          .then((slotCalendar) => {
             setState((previous) =>
               previous.status === 'success'
-                ? { ...previous, availability }
+                ? { ...previous, slotCalendar }
                 : previous,
             );
           })
@@ -224,8 +224,11 @@ export default function BookingDetailPage() {
             </Text>
             <Text>{formatInstantFullDate(confirmedBooking.startsAt, viewerTimeZone)}</Text>
             <Text>
-              {formatInstantTime(confirmedBooking.startsAt, viewerTimeZone)}–
-              {formatInstantTime(confirmedBooking.endsAt, viewerTimeZone)}
+              {formatInstantTimeRange(
+                confirmedBooking.startsAt,
+                confirmedBooking.endsAt,
+                viewerTimeZone,
+              )}
             </Text>
             <Text size="sm" c="dimmed">
               Times shown in your time zone: {viewerTimeZone}
@@ -265,9 +268,9 @@ export default function BookingDetailPage() {
           <Text size="sm" c="dimmed">
             Times shown in your time zone: {viewerTimeZone}
           </Text>
-          {state.availability.days.some((day) => day.slots.length > 0) ? (
-            <AvailabilityCalendar
-              days={state.availability.days}
+          {state.slotCalendar.days.some((day) => day.slots.length > 0) ? (
+            <SlotCalendar
+              days={state.slotCalendar.days}
               viewerTimeZone={viewerTimeZone}
               selectedSlotStartsAt={selectedSlot?.startsAt ?? null}
               closePopupToken={closePopupToken}

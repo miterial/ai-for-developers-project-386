@@ -15,25 +15,25 @@ import tools.jackson.databind.JsonNode;
 @RequestMapping("/api/meeting-types")
 public class MeetingTypeController {
 
-  private final MeetingTypeService service;
+  private final MeetingTypeRepository repository;
 
-  public MeetingTypeController(MeetingTypeService service) {
-    this.service = service;
+  public MeetingTypeController(MeetingTypeRepository repository) {
+    this.repository = repository;
   }
 
   @GetMapping
   public List<MeetingTypeResponse> list() {
-    return service.list().stream().map(MeetingTypeResponse::from).toList();
+    return repository.findAll().stream().map(MeetingTypeResponse::from).toList();
   }
 
   @GetMapping("/{id}")
   public MeetingTypeResponse get(@PathVariable long id) {
-    return MeetingTypeResponse.from(service.get(id));
+    return MeetingTypeResponse.from(repository.getById(id));
   }
 
   @PostMapping
   public ResponseEntity<MeetingTypeResponse> create(@RequestBody JsonNode body) {
-    MeetingType created = service.create(MeetingTypeRequestParser.parse(body));
+    MeetingType created = repository.create(MeetingTypeRequestParser.parse(body));
     return ResponseEntity.created(URI.create("/api/meeting-types/" + created.id()))
         .body(MeetingTypeResponse.from(created));
   }

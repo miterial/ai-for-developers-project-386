@@ -30,7 +30,7 @@ MeetMe — общий календарь звонков: владелец кал
 git clone https://github.com/miterial/ai-for-developers-project-386.git
 cd ai-for-developers-project-386
 mise install      # установить Java, Maven, Node.js, pnpm и остальные инструменты из mise.toml
-mise run setup    # установить зависимости, Chromium для браузерного сценария и Git-хуки
+mise run setup    # установить зависимости и Git-хуки
 ```
 
 ## Использование
@@ -106,8 +106,9 @@ mise run generate
 mise run check-contract
 ```
 
-`mise run check` проверяет актуальность и валидность артефактов и то, что продакшн-код
-фронтенда обращается к API только через сгенерированный SDK. Подходящего генератора
+`mise run check` проверяет актуальность и валидность артефактов, компиляцию
+сгенерированного SDK и то, что продакшн-код фронтенда обращается к API только через
+сгенерированный SDK. Подходящего генератора
 серверной части для Java/Spring Boot в TypeSpec нет, поэтому backend написан вручную
 по тому же контракту и покрыт HTTP-тестами и проверками соответствия контракту;
 подробности — в `docs/typespec-contract.md`.
@@ -116,7 +117,7 @@ mise run check-contract
 
 ```bash
 mise install            # установить инструменты из mise.toml
-mise run setup          # установить Git-хуки и Chromium для браузерного сценария
+mise run setup          # установить Git-хуки
 mise run lint           # проверить код бекенда и фронтенда
 mise run test           # запустить тесты бекенда и фронтенда, включая проверки контракта
 mise run generate       # собрать OpenAPI и клиентский SDK из TypeSpec-контракта
@@ -134,7 +135,7 @@ mise run fix            # применить безопасные автоисп
 ### Автоматический браузерный сценарий
 
 ```bash
-mise run browser-install # установить Chromium (вызывается также из setup и test-e2e)
+mise run browser-install # установить Chromium (при необходимости вызывается из test-e2e)
 mise run test-e2e        # прогнать сценарий на реальных backend и frontend
 ```
 

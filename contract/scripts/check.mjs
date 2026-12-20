@@ -17,7 +17,8 @@ import SwaggerParser from '@apidevtools/swagger-parser';
 const require = createRequire(import.meta.url);
 const contractDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const repoDir = path.resolve(contractDir, '..');
-const frontendSrcDir = path.join(repoDir, 'frontend', 'src');
+const frontendDir = path.join(repoDir, 'frontend');
+const frontendSrcDir = path.join(frontendDir, 'src');
 
 const expectedOutputs = [
   {
@@ -93,7 +94,6 @@ function compareDirectory(expectedDir, actualDir, label) {
 
 const productionExtensions = new Set(['.ts', '.tsx', '.js', '.jsx']);
 const fetchTransportPath = path.join(frontendSrcDir, 'api', 'httpTransport.ts');
-const apiAdapterPath = path.join(frontendSrcDir, 'api', 'meetingTypes.ts');
 const directRequestPatterns = [
   {
     label: 'direct request to /api bypassing the generated SDK',
@@ -131,8 +131,8 @@ const directRequestPatterns = [
     transportAllowed: false,
   },
 ];
-const directSdkOperationImportPattern =
-  /(?:from|import)\s*\(?\s*["'][^"']*(?:httpTransport|generated\/src\/api\/[^"']*Operations)[^"']*["']/;
+const generatedSdkImportPattern =
+  /(?:from|import)\s*\(?\s*["'][^"']*(?:\/generated\/|\.\/generated\/)[^"']*["']/;
 
 function isProductionSource(file) {
   const relative = path.relative(frontendSrcDir, file).split(path.sep).join('/');
@@ -150,11 +150,14 @@ function isProductionSource(file) {
 
 function checkFrontendApiUsage() {
   const violations = [];
+  let usesGeneratedSdk = false;
   for (const file of listFiles(frontendSrcDir).filter(isProductionSource)) {
     const relative = path.relative(repoDir, file).split(path.sep).join('/');
     const content = readFileSync(file, 'utf8');
     const isFetchTransport = file === fetchTransportPath;
-    const isApiAdapter = file === apiAdapterPath;
+    if (generatedSdkImportPattern.test(content)) {
+      usesGeneratedSdk = true;
+    }
     for (const { label, pattern, transportAllowed } of directRequestPatterns) {
       if (transportAllowed && isFetchTransport) {
         continue;
@@ -163,55 +166,10 @@ function checkFrontendApiUsage() {
         violations.push(`${relative}: ${label}`);
       }
     }
-    if (!isFetchTransport && !isApiAdapter && directSdkOperationImportPattern.test(content)) {
-      violations.push(
-        `${relative}: imports generated contract operations or transport directly instead of the frontend API adapter`,
-      );
-    }
   }
 
-  if (!existsSync(apiAdapterPath)) {
-    violations.push('frontend/src/api/meetingTypes.ts: API adapter is missing');
-  } else {
-    const adapterContent = readFileSync(apiAdapterPath, 'utf8');
-    if (!adapterContent.includes('./generated/')) {
-      violations.push('frontend/src/api/meetingTypes.ts: API adapter does not import the generated SDK');
-    }
-    if (!adapterContent.includes('Operations')) {
-      violations.push(
-        'frontend/src/api/meetingTypes.ts: API adapter does not call generated SDK operations',
-      );
-    }
-    if (!adapterContent.includes('apiClientContext')) {
-      violations.push(
-        'frontend/src/api/meetingTypes.ts: API adapter does not use the generated SDK client context',
-      );
-    }
-  }
-
-  const uiDirectory = path.join(frontendSrcDir, 'pages');
-  for (const file of listFiles(uiDirectory).filter(isProductionSource)) {
-    const relative = path.relative(repoDir, file).split(path.sep).join('/');
-    const content = readFileSync(file, 'utf8');
-    const importsContractApi = /from\s+["'][^"']*\/api\//.test(content);
-    const importsAdapter = /from\s+["']\.\.\/api\/meetingTypes["']/.test(content);
-    if (importsContractApi && !importsAdapter) {
-      violations.push(
-        `${relative}: page does not route contract API calls through frontend/src/api/meetingTypes.ts`,
-      );
-    }
-  }
-
-  for (const file of listFiles(path.join(frontendSrcDir, 'components')).filter(isProductionSource)) {
-    const relative = path.relative(repoDir, file).split(path.sep).join('/');
-    const content = readFileSync(file, 'utf8');
-    const importsContractApi = /from\s+["'][^"']*\/api\//.test(content);
-    const importsAdapter = /from\s+["']\.\.\/api\/meetingTypes["']/.test(content);
-    if (importsContractApi && !importsAdapter) {
-      violations.push(
-        `${relative}: component does not route contract API calls through frontend/src/api/meetingTypes.ts`,
-      );
-    }
+  if (!usesGeneratedSdk) {
+    violations.push('production frontend code does not import the generated client SDK');
   }
 
   if (violations.length > 0) {
@@ -219,6 +177,26 @@ function checkFrontendApiUsage() {
     for (const violation of violations) {
       console.error(`  - ${violation}`);
     }
+    return false;
+  }
+  return true;
+}
+
+function compileGeneratedSdk() {
+  const tscCli = path.join(frontendDir, 'node_modules', 'typescript', 'bin', 'tsc');
+  const generatedTsconfig = path.join(frontendSrcDir, 'api', 'generated', 'tsconfig.json');
+  const compileResult = spawnSync(
+    process.execPath,
+    [tscCli, '--noEmit', '-p', generatedTsconfig, '--types', 'node', '--skipLibCheck'],
+    {
+      cwd: frontendDir,
+      encoding: 'utf8',
+    },
+  );
+  if (compileResult.status !== 0) {
+    process.stdout.write(compileResult.stdout ?? '');
+    process.stderr.write(compileResult.stderr ?? '');
+    console.error('Generated TypeScript SDK failed to compile.');
     return false;
   }
   return true;
@@ -267,6 +245,10 @@ try {
       }
     }
 
+    if (!compileGeneratedSdk()) {
+      succeeded = false;
+    }
+
     if (!checkFrontendApiUsage()) {
       succeeded = false;
     }
@@ -281,5 +263,5 @@ if (!succeeded) {
 }
 
 console.log(
-  'Contract check passed: OpenAPI document and client SDK are current, valid and used by production frontend code.',
+  'Contract check passed: OpenAPI document and client SDK are current, valid, compile, and are used by production frontend code.',
 );

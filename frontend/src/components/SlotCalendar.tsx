@@ -9,22 +9,22 @@ import {
 import { useMediaQuery } from '@mantine/hooks';
 import { useEffect, useMemo, useRef, useState } from 'react';
 
-import type { AvailabilityDay, Slot } from '../api/meetingTypes';
+import type { Slot, SlotDay } from '../api/meetingTypes';
 import {
   daysInMonth,
   formatFullDate,
   formatInstantDateKey,
   formatInstantFullDate,
   formatInstantShortDate,
-  formatInstantTime,
+  formatInstantTimeRange,
   formatMonthHeading,
   mondayFirstWeekdayIndex,
   parseIsoDate,
   toIsoDate,
 } from '../lib/dateTime';
 
-interface AvailabilityCalendarProps {
-  days: AvailabilityDay[];
+interface SlotCalendarProps {
+  days: SlotDay[];
   viewerTimeZone: string;
   selectedSlotStartsAt: string | null;
   closePopupToken: number;
@@ -42,9 +42,7 @@ interface CalendarMonth {
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
 function formatSlotLabel(slot: Slot, berlinDate: string, viewerTimeZone: string): string {
-  const start = formatInstantTime(slot.startsAt, viewerTimeZone);
-  const end = formatInstantTime(slot.endsAt, viewerTimeZone);
-  const timeRange = `${start}–${end}`;
+  const timeRange = formatInstantTimeRange(slot.startsAt, slot.endsAt, viewerTimeZone);
   const localDateKey = formatInstantDateKey(slot.startsAt, viewerTimeZone);
   if (localDateKey === berlinDate) {
     return timeRange;
@@ -54,12 +52,11 @@ function formatSlotLabel(slot: Slot, berlinDate: string, viewerTimeZone: string)
 
 function slotAccessibleName(slot: Slot, viewerTimeZone: string): string {
   const date = formatInstantFullDate(slot.startsAt, viewerTimeZone);
-  const start = formatInstantTime(slot.startsAt, viewerTimeZone);
-  const end = formatInstantTime(slot.endsAt, viewerTimeZone);
-  return `${date}, ${start}–${end}, ${viewerTimeZone}`;
+  const timeRange = formatInstantTimeRange(slot.startsAt, slot.endsAt, viewerTimeZone);
+  return `${date}, ${timeRange}, ${viewerTimeZone}`;
 }
 
-function getMonths(days: AvailabilityDay[]): CalendarMonth[] {
+function getMonths(days: SlotDay[]): CalendarMonth[] {
   const months: CalendarMonth[] = [];
   const seen = new Set<string>();
   for (const day of days) {
@@ -73,14 +70,14 @@ function getMonths(days: AvailabilityDay[]): CalendarMonth[] {
   return months;
 }
 
-export default function AvailabilityCalendar({
+export default function SlotCalendar({
   days,
   viewerTimeZone,
   selectedSlotStartsAt,
   closePopupToken,
   onSelectSlot,
   onDayOpen,
-}: AvailabilityCalendarProps) {
+}: SlotCalendarProps) {
   const [openDate, setOpenDate] = useState<string | null>(null);
   const openDateRef = useRef<string | null>(null);
   const dayButtons = useRef(new Map<string, HTMLButtonElement>());

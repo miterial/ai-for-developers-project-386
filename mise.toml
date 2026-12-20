@@ -35,11 +35,11 @@ outputs = [
 [tasks."browser-install"]
 description = "Install Chromium for the real-app browser scenario"
 depends = ["install"]
-run = "pnpm --dir frontend exec playwright install --with-deps chromium"
+run = "node frontend/e2e/install-browser.mjs"
 
 [tasks.setup]
 description = "Install the project's Git hooks"
-depends = ["install", "browser-install"]
+depends = ["install"]
 run = "hk install --mise"
 
 [tasks.backend]
