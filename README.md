@@ -30,7 +30,7 @@ cd ai-for-developers-project-386
 
 ```bash
 mise install      # установить инструменты из mise.toml
-mise run setup    # установить Git-хуки
+mise run setup    # установить Git-хуки и Chromium для браузерного сценария
 mise run lint     # проверить код бекенда и фронтенда
 mise run test     # запустить тесты бекенда и фронтенда
 mise run generate # собрать OpenAPI и клиентский SDK из TypeSpec-контракта
@@ -39,6 +39,19 @@ mise run fix      # применить безопасные автоисправ
 ```
 
 Проверки блокируют коммит и пуш. Файл `.github/workflows/hexlet-check.yml` не редактируется.
+
+### Браузерный end-to-end сценарий
+
+```bash
+mise run browser-install # установить Chromium (вызывается также из setup и test-e2e)
+mise run test-e2e        # прогнать сценарий на реальных backend и frontend
+```
+
+Задача `mise run test-e2e` сама запускает Spring Boot и Vite на свободных локальных портах
+с временной файловой базой H2 через `SPRING_DATASOURCE_URL`, дожидается готовности обоих
+процессов, выполняет сценарий в Chromium без моков `fetch` и перехвата запросов, затем
+останавливает процессы и удаляет временную базу. Каталог `data/` разработчика не
+затрагивается. Сценарий входит в `mise run check`.
 
 ## Контракт API
 

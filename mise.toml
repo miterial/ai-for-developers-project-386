@@ -32,9 +32,14 @@ outputs = [
   "frontend/node_modules/.modules.yaml",
 ]
 
+[tasks."browser-install"]
+description = "Install Chromium for the real-app browser scenario"
+depends = ["install"]
+run = "pnpm --dir frontend exec playwright install --with-deps chromium"
+
 [tasks.setup]
 description = "Install the project's Git hooks"
-depends = ["install"]
+depends = ["install", "browser-install"]
 run = "hk install --mise"
 
 [tasks.backend]
@@ -72,10 +77,16 @@ run = [
   "pnpm --dir frontend run test",
 ]
 
+[tasks."test-e2e"]
+description = "Run the browser scenario against the real backend and frontend"
+depends = ["install", "browser-install"]
+run = "node frontend/e2e/run.mjs"
+
 [tasks.check]
 description = "Run every quality gate, the same way CI does"
 depends = ["lint", "test", "check-contract"]
 run = [
+  "mise run test-e2e",
   "hk check --all",
   "betterleaks git --redact --verbose --no-banner",
 ]
