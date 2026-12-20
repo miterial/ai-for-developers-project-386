@@ -2,13 +2,11 @@
 
 ## [0.3.0](https://github.com/miterial/ai-for-developers-project-386/compare/v0.2.0...v0.3.0) (2026-12-20)
 
-
 ### Features
 
 * **#24:** polish meeting types and slot picker UI ([c483ddd](https://github.com/miterial/ai-for-developers-project-386/commit/c483ddd4a541a8c32fbf2879689c4ee2f8909815))
 
-## [0.2.0](https://github.com/miterial/ai-for-developers-project-386/compare/v0.1.0...v0.2.0) (2026-12-20)
-
+## 0.2.0 (2026-12-20)
 
 ### Features
 
@@ -23,7 +21,6 @@
 * **#22:** verify SDK usage and contract conformance ([658f36c](https://github.com/miterial/ai-for-developers-project-386/commit/658f36c208d9140a1eb485d3af4b6c1af983f0d2))
 * add landing page with stub booking route ([c65e246](https://github.com/miterial/ai-for-developers-project-386/commit/c65e246cdcd41c1e794690fd74a51a795c02ab55))
 * scaffold backend and frontend ([6ff9b81](https://github.com/miterial/ai-for-developers-project-386/commit/6ff9b810adc81a878a313906241832cf05cb05cc))
-
 
 ### Bug Fixes
 
