@@ -43,12 +43,20 @@ describe('/admin meeting types', () => {
     expect(upcomingLink).toHaveAttribute('href', '/admin/meetings');
     expect(upcomingLink).not.toHaveAttribute('aria-current');
 
+    expect(
+      screen.getByRole('heading', { name: 'Create meeting type' }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Meeting types' })).toBeInTheDocument();
     expect(screen.getByLabelText('Name')).toBeInTheDocument();
     expect(screen.getByLabelText(/Description/)).toBeInTheDocument();
-    expect(screen.getByLabelText('Duration')).toBeInTheDocument();
+    expect(screen.getByLabelText('Duration in minutes')).toBeInTheDocument();
     expect(
       screen.getByText('Must fit the 09:00–18:00 working day'),
     ).toBeInTheDocument();
+    const presets = screen.getByRole('group', { name: 'Preset durations' });
+    expect(within(presets).getByRole('button', { name: '15 min' })).toBeInTheDocument();
+    expect(within(presets).getByRole('button', { name: '30 min' })).toBeInTheDocument();
+    expect(within(presets).getByRole('button', { name: '1 hour' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Create meeting type' })).toBeInTheDocument();
 
     await screen.findByText('Intro call');
@@ -80,13 +88,14 @@ describe('/admin meeting types', () => {
     renderAt('/admin');
 
     expect(await screen.findByText('Intro call')).toBeInTheDocument();
-    const names = screen
+    const listSection = screen.getByRole('region', { name: 'Meeting types' });
+    const names = within(listSection)
       .getAllByText(/Intro call|Deep dive/)
       .map((element) => element.textContent);
     expect(names).toEqual(['Intro call', 'Deep dive']);
-    expect(screen.getByText('30 min')).toBeInTheDocument();
-    expect(screen.getByText('A short hello')).toBeInTheDocument();
-    expect(screen.getByText('60 min')).toBeInTheDocument();
+    expect(within(listSection).getByText('30 min')).toBeInTheDocument();
+    expect(within(listSection).getByText('A short hello')).toBeInTheDocument();
+    expect(within(listSection).getByText('60 min')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /edit/i })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /delete/i })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /edit/i })).not.toBeInTheDocument();
@@ -145,7 +154,7 @@ describe('/admin meeting types', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Create meeting type' }));
 
     expect(screen.getByLabelText('Name')).toHaveAccessibleDescription(/Name is required/);
-    expect(screen.getByLabelText('Duration')).toHaveAccessibleDescription(/Duration is required/);
+    expect(screen.getByLabelText('Duration in minutes')).toHaveAccessibleDescription(/Duration is required/);
     expect(fetchMock).toHaveBeenCalledTimes(1);
 
     fireEvent.change(screen.getByLabelText('Name'), {
@@ -154,7 +163,7 @@ describe('/admin meeting types', () => {
     fireEvent.change(screen.getByLabelText(/Description/), {
       target: { value: 'b'.repeat(2001) },
     });
-    fireEvent.change(screen.getByLabelText('Duration'), { target: { value: '541' } });
+    fireEvent.change(screen.getByLabelText('Duration in minutes'), { target: { value: '541' } });
     fireEvent.click(screen.getByRole('button', { name: 'Create meeting type' }));
 
     expect(screen.getByLabelText('Name')).toHaveAccessibleDescription(
@@ -163,27 +172,55 @@ describe('/admin meeting types', () => {
     expect(screen.getByLabelText(/Description/)).toHaveAccessibleDescription(
       /Description must be at most 2000 characters/,
     );
-    expect(screen.getByLabelText('Duration')).toHaveAccessibleDescription(
+    expect(screen.getByLabelText('Duration in minutes')).toHaveAccessibleDescription(
       /Duration must be between 1 and 540 minutes/,
     );
     expect(fetchMock).toHaveBeenCalledTimes(1);
 
-    fireEvent.change(screen.getByLabelText('Duration'), { target: { value: '30.5' } });
+    fireEvent.change(screen.getByLabelText('Duration in minutes'), { target: { value: '30.5' } });
     fireEvent.click(screen.getByRole('button', { name: 'Create meeting type' }));
-    expect(screen.getByLabelText('Duration')).toHaveAccessibleDescription(
+    expect(screen.getByLabelText('Duration in minutes')).toHaveAccessibleDescription(
       /Duration must be a whole number/,
     );
     expect(fetchMock).toHaveBeenCalledTimes(1);
 
     fireEvent.change(screen.getByLabelText('Name'), { target: { value: '   ' } });
     fireEvent.change(screen.getByLabelText(/Description/), { target: { value: '   ' } });
-    fireEvent.change(screen.getByLabelText('Duration'), { target: { value: '0' } });
+    fireEvent.change(screen.getByLabelText('Duration in minutes'), { target: { value: '0' } });
     fireEvent.click(screen.getByRole('button', { name: 'Create meeting type' }));
 
     expect(screen.getByLabelText('Name')).toHaveAccessibleDescription(/Name is required/);
-    expect(screen.getByLabelText('Duration')).toHaveAccessibleDescription(
+    expect(screen.getByLabelText('Duration in minutes')).toHaveAccessibleDescription(
       /Duration must be between 1 and 540 minutes/,
     );
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('fills the duration from preset buttons and clears its validation error', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(jsonResponse(meetingTypes));
+    vi.stubGlobal('fetch', fetchMock);
+
+    renderAt('/admin');
+    await screen.findByText('Intro call');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Create meeting type' }));
+    expect(screen.getByLabelText('Duration in minutes')).toHaveAccessibleDescription(
+      /Duration is required/,
+    );
+
+    const presets = screen.getByRole('group', { name: 'Preset durations' });
+    fireEvent.click(within(presets).getByRole('button', { name: '15 min' }));
+    expect(screen.getByLabelText('Duration in minutes')).toHaveValue('15');
+    expect(
+      screen.getByLabelText('Duration in minutes'),
+    ).not.toHaveAccessibleDescription(/Duration is required/);
+
+    fireEvent.click(within(presets).getByRole('button', { name: '30 min' }));
+    expect(screen.getByLabelText('Duration in minutes')).toHaveValue('30');
+
+    fireEvent.click(within(presets).getByRole('button', { name: '1 hour' }));
+    expect(screen.getByLabelText('Duration in minutes')).toHaveValue('60');
+
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
@@ -222,7 +259,7 @@ describe('/admin meeting types', () => {
     fireEvent.change(screen.getByLabelText(/Description/), {
       target: { value: '   ' },
     });
-    fireEvent.change(screen.getByLabelText('Duration'), { target: { value: '45' } });
+    fireEvent.change(screen.getByLabelText('Duration in minutes'), { target: { value: '45' } });
     fireEvent.click(screen.getByRole('button', { name: 'Create meeting type' }));
 
     const createButton = screen.getByRole('button', { name: 'Create meeting type' });
@@ -259,13 +296,14 @@ describe('/admin meeting types', () => {
     expect(await screen.findByText('Meeting type created')).toBeInTheDocument();
     expect(screen.getByLabelText('Name')).toHaveValue('');
     expect(screen.getByLabelText(/Description/)).toHaveValue('');
-    expect(screen.getByLabelText('Duration')).toHaveValue('');
-    expect(await screen.findByText('45 min')).toBeInTheDocument();
-    expect(screen.getAllByText(/^\d+ min$/).map((element) => element.textContent)).toEqual([
-      '30 min',
-      '60 min',
-      '45 min',
-    ]);
+    expect(screen.getByLabelText('Duration in minutes')).toHaveValue('');
+    const listSection = screen.getByRole('region', { name: 'Meeting types' });
+    expect(await within(listSection).findByText('45 min')).toBeInTheDocument();
+    expect(
+      within(listSection)
+        .getAllByText(/^\d+ min$/)
+        .map((element) => element.textContent),
+    ).toEqual(['30 min', '60 min', '45 min']);
     expect(getCalls).toBe(2);
   });
 
@@ -299,7 +337,7 @@ describe('/admin meeting types', () => {
     fireEvent.change(screen.getByLabelText(/Description/), {
       target: { value: 'Kept description' },
     });
-    fireEvent.change(screen.getByLabelText('Duration'), { target: { value: '30' } });
+    fireEvent.change(screen.getByLabelText('Duration in minutes'), { target: { value: '30' } });
     fireEvent.click(screen.getByRole('button', { name: 'Create meeting type' }));
 
     expect(
@@ -313,12 +351,12 @@ describe('/admin meeting types', () => {
     expect(screen.getByLabelText(/Description/)).toHaveAccessibleDescription(
       /Server rejected the description/,
     );
-    expect(screen.getByLabelText('Duration')).toHaveAccessibleDescription(
+    expect(screen.getByLabelText('Duration in minutes')).toHaveAccessibleDescription(
       /Server rejected the duration/,
     );
     expect(screen.getByLabelText('Name')).toHaveValue('Kept name');
     expect(screen.getByLabelText(/Description/)).toHaveValue('Kept description');
-    expect(screen.getByLabelText('Duration')).toHaveValue('30');
+    expect(screen.getByLabelText('Duration in minutes')).toHaveValue('30');
     expect(screen.queryByText('Meeting type created')).not.toBeInTheDocument();
     expect(
       fetchMock.mock.calls.filter(
@@ -373,20 +411,20 @@ describe('/admin meeting types', () => {
     fireEvent.change(screen.getByLabelText(/Description/), {
       target: { value: '  Follow up details  ' },
     });
-    fireEvent.change(screen.getByLabelText('Duration'), { target: { value: '45' } });
+    fireEvent.change(screen.getByLabelText('Duration in minutes'), { target: { value: '45' } });
     fireEvent.click(screen.getByRole('button', { name: 'Create meeting type' }));
 
     expect(await screen.findByText('Could not create meeting type')).toBeInTheDocument();
     expect(screen.getByLabelText('Name')).toHaveValue('  Follow up  ');
     expect(screen.getByLabelText(/Description/)).toHaveValue('  Follow up details  ');
-    expect(screen.getByLabelText('Duration')).toHaveValue('45');
+    expect(screen.getByLabelText('Duration in minutes')).toHaveValue('45');
 
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
 
     await waitFor(() => expect(postAttempts).toBe(2));
     expect(await screen.findByText('Could not create meeting type')).toBeInTheDocument();
     expect(screen.getByLabelText('Name')).toHaveValue('  Follow up  ');
-    expect(screen.getByLabelText('Duration')).toHaveValue('45');
+    expect(screen.getByLabelText('Duration in minutes')).toHaveValue('45');
 
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
 
