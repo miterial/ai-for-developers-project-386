@@ -68,7 +68,7 @@ export interface MeetingTypeDraft {
 /**
  * Free Slots for a Meeting type over the next 14 Berlin-local calendar days.
  */
-export interface Availability {
+export interface SlotCalendar {
   /**
    * Time zone of the Calendar owner, Europe/Berlin.
    */
@@ -76,12 +76,12 @@ export interface Availability {
   /**
    * Exactly 14 chronological days from tomorrow through day 14 inclusive.
    */
-  days: Array<AvailabilityDay>;
+  days: Array<SlotDay>;
 }
 /**
  * One Berlin-local calendar date in the 14-day booking window.
  */
-export interface AvailabilityDay {
+export interface SlotDay {
   /**
    * Calendar date in the Calendar owner's time zone.
    */

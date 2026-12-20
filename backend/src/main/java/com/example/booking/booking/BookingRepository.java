@@ -38,15 +38,17 @@ public class BookingRepository {
         "SELECT id FROM calendar_owner WHERE id = ? FOR UPDATE", Long.class, ownerId);
   }
 
-  public boolean hasOverlap(long ownerId, Instant startsAt, Instant endsAt) {
+  public boolean hasOverlap(long ownerId, BookingInterval interval) {
+    // Mirrors BookingInterval.overlaps with the half-open predicate starts_at < newEnd AND
+    // ends_at > newStart.
     Long count =
         jdbcTemplate.queryForObject(
             "SELECT COUNT(*) FROM booking"
                 + " WHERE owner_id = ? AND starts_at < ? AND ends_at > ?",
             Long.class,
             ownerId,
-            toUtc(endsAt),
-            toUtc(startsAt));
+            toUtc(interval.endsAt()),
+            toUtc(interval.startsAt()));
     return count != null && count > 0;
   }
 
@@ -80,8 +82,7 @@ public class BookingRepository {
         OffsetDateTime.ofInstant(now, ZoneOffset.UTC));
   }
 
-  public long create(
-      long ownerId, long meetingTypeId, String guestName, Instant startsAt, Instant endsAt) {
+  public long create(long ownerId, BookingDraft draft, BookingInterval interval) {
     KeyHolder keyHolder = new GeneratedKeyHolder();
     jdbcTemplate.update(
         connection -> {
@@ -91,10 +92,10 @@ public class BookingRepository {
                       + " VALUES (?, ?, ?, ?, ?)",
                   Statement.RETURN_GENERATED_KEYS);
           statement.setLong(1, ownerId);
-          statement.setLong(2, meetingTypeId);
-          statement.setString(3, guestName);
-          statement.setObject(4, OffsetDateTime.ofInstant(startsAt, ZoneOffset.UTC));
-          statement.setObject(5, OffsetDateTime.ofInstant(endsAt, ZoneOffset.UTC));
+          statement.setLong(2, draft.meetingTypeId());
+          statement.setString(3, draft.guestName());
+          statement.setObject(4, toUtc(interval.startsAt()));
+          statement.setObject(5, toUtc(interval.endsAt()));
           return statement;
         },
         keyHolder);

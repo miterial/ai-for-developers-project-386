@@ -12,38 +12,13 @@ import {
   Text,
   Title,
 } from '@mantine/core';
-import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 
 import { fetchMeetingTypes, type MeetingType } from '../api/meetingTypes';
-
-type ListState =
-  | { status: 'loading' }
-  | { status: 'success'; meetingTypes: MeetingType[] }
-  | { status: 'error' };
+import { useLoadState } from '../lib/useLoadState';
 
 export default function BookingPage() {
-  const [state, setState] = useState<ListState>({ status: 'loading' });
-  const [attempt, setAttempt] = useState(0);
-
-  useEffect(() => {
-    let active = true;
-    setState({ status: 'loading' });
-    fetchMeetingTypes()
-      .then((meetingTypes) => {
-        if (active) {
-          setState({ status: 'success', meetingTypes });
-        }
-      })
-      .catch(() => {
-        if (active) {
-          setState({ status: 'error' });
-        }
-      });
-    return () => {
-      active = false;
-    };
-  }, [attempt]);
+  const { state, reload } = useLoadState<MeetingType[]>(fetchMeetingTypes);
 
   return (
     <Container size="md" py="xl">
@@ -66,20 +41,20 @@ export default function BookingPage() {
           <Alert color="red" title="Could not load meeting types">
             <Stack gap="sm" align="flex-start">
               <Text>Something went wrong while loading meeting types.</Text>
-              <Button variant="light" color="red" onClick={() => setAttempt((value) => value + 1)}>
+              <Button variant="light" color="red" onClick={reload}>
                 Retry
               </Button>
             </Stack>
           </Alert>
         )}
 
-        {state.status === 'success' && state.meetingTypes.length === 0 && (
+        {state.status === 'success' && state.data.length === 0 && (
           <Text>No meeting types yet</Text>
         )}
 
-        {state.status === 'success' && state.meetingTypes.length > 0 && (
+        {state.status === 'success' && state.data.length > 0 && (
           <SimpleGrid cols={{ base: 1, sm: 2 }}>
-            {state.meetingTypes.map((meetingType) => (
+            {state.data.map((meetingType) => (
               <Card
                 key={meetingType.id}
                 component={Link}

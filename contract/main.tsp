@@ -56,7 +56,7 @@ model Slot {
 }
 
 @doc("One Berlin-local calendar date in the 14-day booking window.")
-model AvailabilityDay {
+model SlotDay {
   @doc("Calendar date in the Calendar owner's time zone.")
   date: CalendarDate;
   @doc("Free Slots on this date in chronological order; empty when none are available.")
@@ -64,11 +64,11 @@ model AvailabilityDay {
 }
 
 @doc("Free Slots for a Meeting type over the next 14 Berlin-local calendar days.")
-model Availability {
+model SlotCalendar {
   @doc("Time zone of the Calendar owner, Europe/Berlin.")
   timeZone: string;
   @doc("Exactly 14 chronological days from tomorrow through day 14 inclusive.")
-  days: AvailabilityDay[];
+  days: SlotDay[];
 }
 
 @doc("Input for creating a Booking. Unknown fields are rejected.")
@@ -144,6 +144,16 @@ model SlotUnavailableProblem extends ProblemDetails {
   detail: "This slot has just been booked. Please choose another free slot.";
 }
 
+@doc("The write request does not use a supported Content-Type.")
+model UnsupportedMediaTypeProblem extends ProblemDetails {
+  @doc("Always unsupported_media_type.")
+  code: "unsupported_media_type";
+  @doc("Always Unsupported media type.")
+  title: "Unsupported media type";
+  @doc("Always Content-Type must be application/json.")
+  detail: "Content-Type must be application/json";
+}
+
 @error
 model ValidationFailedResponse {
   @statusCode statusCode: 400;
@@ -163,6 +173,13 @@ model SlotUnavailableResponse {
   @statusCode statusCode: 409;
   @header("Content-Type") contentType: "application/problem+json";
   @body body: SlotUnavailableProblem;
+}
+
+@error
+model UnsupportedMediaTypeResponse {
+  @statusCode statusCode: 415;
+  @header("Content-Type") contentType: "application/problem+json";
+  @body body: UnsupportedMediaTypeProblem;
 }
 
 @doc("A Meeting type created successfully.")
@@ -192,7 +209,9 @@ interface MeetingTypes {
   @doc("Create a Meeting type.")
   @operationId("createMeetingType")
   @post
-  create(@body draft: MeetingTypeDraft): MeetingTypeCreatedResponse | ValidationFailedResponse;
+  create(
+    @body draft: MeetingTypeDraft,
+  ): MeetingTypeCreatedResponse | ValidationFailedResponse | UnsupportedMediaTypeResponse;
 
   @doc("Get one Meeting type by id.")
   @operationId("getMeetingType")
@@ -201,12 +220,12 @@ interface MeetingTypes {
   get(@path id: EntityId): MeetingType | MeetingTypeNotFoundResponse | ValidationFailedResponse;
 
   @doc("Get free Slots for a Meeting type over the next 14 Berlin-local calendar days.")
-  @operationId("getMeetingTypeAvailability")
+  @operationId("getMeetingTypeSlots")
   @get
   @route("/{id}/slots")
-  availability(
+  slots(
     @path id: EntityId,
-  ): Availability | MeetingTypeNotFoundResponse | ValidationFailedResponse;
+  ): SlotCalendar | MeetingTypeNotFoundResponse | ValidationFailedResponse;
 }
 
 @route("/api/bookings")
@@ -217,7 +236,10 @@ interface Bookings {
   @post
   create(
     @body draft: BookingDraft,
-  ): BookingCreatedResponse | ValidationFailedResponse | SlotUnavailableResponse;
+  ): BookingCreatedResponse
+    | ValidationFailedResponse
+    | SlotUnavailableResponse
+    | UnsupportedMediaTypeResponse;
 
   @doc("List Bookings whose start is after the current instant, ordered by startsAt then id ascending.")
   @operationId("listBookings")

@@ -12,7 +12,7 @@ import {
   TextInput,
   Title,
 } from '@mantine/core';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 
 import {
   createMeetingType,
@@ -20,12 +20,8 @@ import {
   ValidationError,
   type MeetingType,
 } from '../api/meetingTypes';
-import OwnerPageLayout from '../components/OwnerPageLayout';
-
-type ListState =
-  | { status: 'loading' }
-  | { status: 'success'; meetingTypes: MeetingType[] }
-  | { status: 'error' };
+import CalendarOwnerLayout from '../components/CalendarOwnerLayout';
+import { useLoadState } from '../lib/useLoadState';
 
 type FieldName = 'name' | 'description' | 'durationMinutes';
 type FieldErrors = Partial<Record<FieldName, string>>;
@@ -61,9 +57,8 @@ function validateForm(name: string, description: string, duration: string): Fiel
   return errors;
 }
 
-export default function AdminMeetingTypesPage() {
-  const [listState, setListState] = useState<ListState>({ status: 'loading' });
-  const [attempt, setAttempt] = useState(0);
+export default function CalendarOwnerMeetingTypesPage() {
+  const { state: listState, reload: reloadList } = useLoadState<MeetingType[]>(fetchMeetingTypes);
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [duration, setDuration] = useState<string>('');
@@ -92,7 +87,7 @@ export default function AdminMeetingTypesPage() {
       setDescription('');
       setDuration('');
       setSuccessMessage('Meeting type created');
-      setAttempt((value) => value + 1);
+      reloadList();
     } catch (error) {
       if (error instanceof ValidationError) {
         const serverErrors: FieldErrors = {};
@@ -118,27 +113,8 @@ export default function AdminMeetingTypesPage() {
     }
   };
 
-  useEffect(() => {
-    let active = true;
-    setListState({ status: 'loading' });
-    fetchMeetingTypes()
-      .then((meetingTypes) => {
-        if (active) {
-          setListState({ status: 'success', meetingTypes });
-        }
-      })
-      .catch(() => {
-        if (active) {
-          setListState({ status: 'error' });
-        }
-      });
-    return () => {
-      active = false;
-    };
-  }, [attempt]);
-
   return (
-    <OwnerPageLayout active="meeting-types">
+    <CalendarOwnerLayout active="meeting-types">
       <Card
         withBorder
         padding="lg"
@@ -227,20 +203,20 @@ export default function AdminMeetingTypesPage() {
         <Alert color="red" title="Could not load meeting types">
           <Stack gap="sm" align="flex-start">
             <Text>Something went wrong while loading meeting types.</Text>
-            <Button variant="light" color="red" onClick={() => setAttempt((value) => value + 1)}>
+            <Button variant="light" color="red" onClick={reloadList}>
               Retry
             </Button>
           </Stack>
         </Alert>
       )}
 
-      {listState.status === 'success' && listState.meetingTypes.length === 0 && (
+      {listState.status === 'success' && listState.data.length === 0 && (
         <Text>No meeting types yet</Text>
       )}
 
-      {listState.status === 'success' && listState.meetingTypes.length > 0 && (
+      {listState.status === 'success' && listState.data.length > 0 && (
         <Stack gap="md">
-          {listState.meetingTypes.map((meetingType) => (
+          {listState.data.map((meetingType) => (
             <Card key={meetingType.id} withBorder padding="lg" radius="md">
               <Stack gap="xs">
                 <Group justify="space-between" align="flex-start" wrap="nowrap">
@@ -259,6 +235,6 @@ export default function AdminMeetingTypesPage() {
           ))}
         </Stack>
       )}
-    </OwnerPageLayout>
+    </CalendarOwnerLayout>
   );
 }

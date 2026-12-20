@@ -3,7 +3,7 @@ package com.example.booking;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import com.example.booking.config.OwnerProperties;
+import com.example.booking.config.CalendarOwnerProperties;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.time.LocalTime;
@@ -15,14 +15,14 @@ import org.springframework.boot.WebApplicationType;
 import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.context.ConfigurableApplicationContext;
 
-class OwnerConfigurationTest {
+class CalendarOwnerConfigurationTest {
 
   @TempDir Path tempDir;
 
   @Test
   void bindsDefaultsAndExposesUtcClock() {
     try (ConfigurableApplicationContext context = start("09:00", "18:00")) {
-      OwnerProperties properties = context.getBean(OwnerProperties.class);
+      CalendarOwnerProperties properties = context.getBean(CalendarOwnerProperties.class);
       assertThat(properties.timeZone()).isEqualTo(ZoneId.of("Europe/Berlin"));
       assertThat(properties.workingHours().start()).isEqualTo(LocalTime.of(9, 0));
       assertThat(properties.workingHours().end()).isEqualTo(LocalTime.of(18, 0));

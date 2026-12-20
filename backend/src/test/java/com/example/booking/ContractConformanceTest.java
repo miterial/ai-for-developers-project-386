@@ -60,7 +60,7 @@ class ContractConformanceTest {
             "listMeetingTypes",
             "createMeetingType",
             "getMeetingType",
-            "getMeetingTypeAvailability",
+            "getMeetingTypeSlots",
             "createBooking",
             "listBookings");
   }
@@ -148,16 +148,16 @@ class ContractConformanceTest {
   }
 
   @Test
-  void availabilityConformsToContract() throws Exception {
+  void slotsConformToContract() throws Exception {
     createMeetingType("Half hour", 30);
 
-    JsonNode availability =
+    JsonNode slotCalendar =
         assertResponse(
             get("/api/meeting-types/1/slots"), "get", "/api/meeting-types/{id}/slots", 200);
-    assertThat(availability.get("timeZone").asText()).isEqualTo("Europe/Berlin");
-    assertThat(availability.get("days")).hasSize(14);
-    assertThat(availability.get("days").get(0).get("date").asText()).isEqualTo("2026-12-21");
-    assertThat(availability.get("days").get(0).get("slots")).isNotEmpty();
+    assertThat(slotCalendar.get("timeZone").asText()).isEqualTo("Europe/Berlin");
+    assertThat(slotCalendar.get("days")).hasSize(14);
+    assertThat(slotCalendar.get("days").get(0).get("date").asText()).isEqualTo("2026-12-21");
+    assertThat(slotCalendar.get("days").get(0).get("slots")).isNotEmpty();
 
     JsonNode notFoundProblem =
         assertResponse(
@@ -255,6 +255,25 @@ class ContractConformanceTest {
   }
 
   @Test
+  void nonJsonWriteRequestsReturnUnsupportedMediaTypeProblemConformingToContract()
+      throws Exception {
+    createMeetingType("Intro call", 30);
+
+    for (String path : new String[] {"/api/meeting-types", "/api/bookings"}) {
+      JsonNode problem =
+          assertResponse(
+              postWithContentType(path, MediaType.TEXT_PLAIN_VALUE, "plain text body"),
+              "post",
+              path,
+              415);
+      assertThat(problem.get("code").asText()).isEqualTo("unsupported_media_type");
+      assertThat(problem.get("title").asText()).isEqualTo("Unsupported media type");
+      assertThat(problem.get("detail").asText()).isEqualTo("Content-Type must be application/json");
+      assertThat(problem.get("status").asInt()).isEqualTo(415);
+    }
+  }
+
+  @Test
   void bookingListConformsToContract() throws Exception {
     JsonNode emptyList = assertResponse(get("/api/bookings"), "get", "/api/bookings", 200);
     assertThat(emptyList.isArray()).isTrue();
@@ -319,16 +338,26 @@ class ContractConformanceTest {
   }
 
   private HttpResponse<String> post(String path, String body) throws Exception {
-    return send("POST", path, body);
+    return send("POST", path, MediaType.APPLICATION_JSON_VALUE, body);
+  }
+
+  private HttpResponse<String> postWithContentType(String path, String contentType, String body)
+      throws Exception {
+    return send("POST", path, contentType, body);
   }
 
   private HttpResponse<String> send(String method, String path, String body) throws Exception {
+    return send(method, path, MediaType.APPLICATION_JSON_VALUE, body);
+  }
+
+  private HttpResponse<String> send(String method, String path, String contentType, String body)
+      throws Exception {
     HttpRequest.Builder request =
         HttpRequest.newBuilder(URI.create("http://localhost:" + port + path))
             .timeout(Duration.ofSeconds(20));
     if (body != null) {
       request
-          .header("Content-Type", MediaType.APPLICATION_JSON_VALUE)
+          .header("Content-Type", contentType)
           .method(method, HttpRequest.BodyPublishers.ofString(body));
     } else {
       request.method(method, HttpRequest.BodyPublishers.noBody());

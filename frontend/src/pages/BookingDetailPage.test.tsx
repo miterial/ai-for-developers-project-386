@@ -21,7 +21,7 @@ const slot = (date: string, start: string, end: string) => ({
   endsAt: `${date}T${end}:00Z`,
 });
 
-const availability = {
+const slotCalendar = {
   timeZone: 'Europe/Berlin',
   days: [
     {
@@ -50,9 +50,9 @@ const availability = {
   ],
 };
 
-const emptyAvailability = {
+const emptySlotCalendar = {
   timeZone: 'Europe/Berlin',
-  days: availability.days.map((day) => ({ ...day, slots: [] })),
+  days: slotCalendar.days.map((day) => ({ ...day, slots: [] })),
 };
 
 const booking = {
@@ -66,20 +66,20 @@ const booking = {
 
 interface DetailFetchOptions {
   meetingTypeResponse?: () => Response;
-  availabilityResponse?: () => Response;
+  slotsResponse?: () => Response;
 }
 
 function stubDetailFetch(options: DetailFetchOptions = {}) {
   const meetingTypeFactory = options.meetingTypeResponse ?? (() => jsonResponse(meetingType));
-  const availabilityFactory =
-    options.availabilityResponse ?? (() => jsonResponse(availability));
+  const slotsFactory =
+    options.slotsResponse ?? (() => jsonResponse(slotCalendar));
   const fetchMock = vi.fn((input: RequestInfo | URL, _init?: RequestInit) => {
     const url = String(input);
     if (url === '/api/meeting-types/1') {
       return Promise.resolve(meetingTypeFactory());
     }
     if (url === '/api/meeting-types/1/slots') {
-      return Promise.resolve(availabilityFactory());
+      return Promise.resolve(slotsFactory());
     }
     return Promise.reject(new Error(`Unexpected fetch: ${url}`));
   });
@@ -137,7 +137,7 @@ describe('/booking/:meetingTypeId', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
-  it('loads the meeting type and availability in parallel behind a loading state', async () => {
+  it('loads the meeting type and slots in parallel behind a loading state', async () => {
     setViewerTimeZone('UTC');
     const pending: Array<{ url: string; resolve: (response: Response) => void }> = [];
     const fetchMock = vi.fn(
@@ -163,7 +163,7 @@ describe('/booking/:meetingTypeId', () => {
       for (const request of pending) {
         request.resolve(
           request.url.endsWith('/slots')
-            ? jsonResponse(availability)
+            ? jsonResponse(slotCalendar)
             : jsonResponse(meetingType),
         );
       }
@@ -211,10 +211,10 @@ describe('/booking/:meetingTypeId', () => {
     ).toBeInTheDocument();
   });
 
-  it('shows not found when the availability request returns 404', async () => {
+  it('shows not found when the slots request returns 404', async () => {
     setViewerTimeZone('UTC');
     stubDetailFetch({
-      availabilityResponse: () =>
+      slotsResponse: () =>
         jsonResponse(
           {
             code: 'meeting_type_not_found',
@@ -244,7 +244,7 @@ describe('/booking/:meetingTypeId', () => {
         return Promise.resolve(jsonResponse(meetingType));
       }
       if (url === '/api/meeting-types/1/slots') {
-        return Promise.resolve(jsonResponse(availability));
+        return Promise.resolve(jsonResponse(slotCalendar));
       }
       return Promise.reject(new Error(`Unexpected fetch: ${url}`));
     });
@@ -265,7 +265,7 @@ describe('/booking/:meetingTypeId', () => {
   it('shows the global empty state when no day has free slots', async () => {
     setViewerTimeZone('UTC');
     stubDetailFetch({
-      availabilityResponse: () => jsonResponse(emptyAvailability),
+      slotsResponse: () => jsonResponse(emptySlotCalendar),
     });
 
     renderAt('/booking/1');
@@ -727,12 +727,12 @@ describe('/booking/:meetingTypeId', () => {
     expect(screen.queryByRole('heading', { name: "You're booked!" })).not.toBeInTheDocument();
   });
 
-  it('handles a 409 conflict by closing the popup, clearing selection, keeping the name and refreshing availability', async () => {
+  it('handles a 409 conflict by closing the popup, clearing selection, keeping the name and refreshing slots', async () => {
     setViewerTimeZone('UTC');
     let slotsRequests = 0;
-    const refreshedAvailability = {
-      ...availability,
-      days: availability.days.map((day) =>
+    const refreshedSlotCalendar = {
+      ...slotCalendar,
+      days: slotCalendar.days.map((day) =>
         day.date === '2026-12-21' ? { ...day, slots: [] } : day,
       ),
     };
@@ -744,7 +744,7 @@ describe('/booking/:meetingTypeId', () => {
       if (url === '/api/meeting-types/1/slots') {
         slotsRequests += 1;
         return Promise.resolve(
-          jsonResponse(slotsRequests === 1 ? availability : refreshedAvailability),
+          jsonResponse(slotsRequests === 1 ? slotCalendar : refreshedSlotCalendar),
         );
       }
       if (url === '/api/bookings') {
@@ -833,7 +833,7 @@ describe('/booking/:meetingTypeId', () => {
       if (url === '/api/meeting-types/1/slots') {
         slotsRequests += 1;
         return Promise.resolve(
-          jsonResponse(slotsRequests === 1 ? availability : emptyAvailability),
+          jsonResponse(slotsRequests === 1 ? slotCalendar : emptySlotCalendar),
         );
       }
       if (url === '/api/bookings') {

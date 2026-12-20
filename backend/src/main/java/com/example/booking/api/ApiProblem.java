@@ -11,6 +11,7 @@ public final class ApiProblem {
   public static final String VALIDATION_FAILED = "validation_failed";
   public static final String MEETING_TYPE_NOT_FOUND = "meeting_type_not_found";
   public static final String SLOT_UNAVAILABLE = "slot_unavailable";
+  public static final String UNSUPPORTED_MEDIA_TYPE = "unsupported_media_type";
 
   private ApiProblem() {}
 
@@ -40,6 +41,15 @@ public final class ApiProblem {
             "This slot has just been booked. Please choose another free slot.");
     problem.setTitle("Slot unavailable");
     problem.setProperty("code", SLOT_UNAVAILABLE);
+    return problem;
+  }
+
+  public static ProblemDetail unsupportedMediaType() {
+    ProblemDetail problem =
+        ProblemDetail.forStatusAndDetail(
+            HttpStatus.UNSUPPORTED_MEDIA_TYPE, "Content-Type must be application/json");
+    problem.setTitle("Unsupported media type");
+    problem.setProperty("code", UNSUPPORTED_MEDIA_TYPE);
     return problem;
   }
 

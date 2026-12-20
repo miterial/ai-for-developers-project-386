@@ -10,18 +10,13 @@ import {
   Title,
 } from '@mantine/core';
 import { useMediaQuery } from '@mantine/hooks';
-import { useEffect, useState } from 'react';
 
 import { fetchBookings, type Booking } from '../api/meetingTypes';
-import OwnerPageLayout from '../components/OwnerPageLayout';
+import CalendarOwnerLayout from '../components/CalendarOwnerLayout';
 import { formatInstantDateWithYear, formatInstantTimeRange } from '../lib/dateTime';
+import { useLoadState } from '../lib/useLoadState';
 
 const BERLIN_TIME_ZONE = 'Europe/Berlin';
-
-type BookingsState =
-  | { status: 'loading' }
-  | { status: 'success'; bookings: Booking[] }
-  | { status: 'error' };
 
 function BookingCard({ booking }: { booking: Booking }) {
   const fields = [
@@ -49,40 +44,18 @@ function BookingCard({ booking }: { booking: Booking }) {
   );
 }
 
-export default function AdminUpcomingBookingsPage() {
-  const [state, setState] = useState<BookingsState>({ status: 'loading' });
-  const [attempt, setAttempt] = useState(0);
+export default function CalendarOwnerUpcomingBookingsPage() {
+  const { state, reload } = useLoadState<Booking[]>(fetchBookings);
   const isNarrow = useMediaQuery('(max-width: 48em)');
 
-  useEffect(() => {
-    let active = true;
-    setState({ status: 'loading' });
-    fetchBookings()
-      .then((bookings) => {
-        if (active) {
-          setState({ status: 'success', bookings });
-        }
-      })
-      .catch(() => {
-        if (active) {
-          setState({ status: 'error' });
-        }
-      });
-    return () => {
-      active = false;
-    };
-  }, [attempt]);
-
-  const refresh = () => setAttempt((value) => value + 1);
-
   return (
-    <OwnerPageLayout active="upcoming-bookings">
+    <CalendarOwnerLayout active="upcoming-bookings">
       <Stack gap="md" w="100%">
         <Group justify="space-between" align="center" wrap="wrap">
           <Title order={2} size="h3">
             Upcoming bookings
           </Title>
-          <Button variant="light" onClick={refresh}>
+          <Button variant="light" onClick={reload}>
             Refresh
           </Button>
         </Group>
@@ -99,7 +72,7 @@ export default function AdminUpcomingBookingsPage() {
           <Alert color="red" title="Could not load upcoming bookings">
             <Stack gap="sm" align="flex-start">
               <Text>Something went wrong while loading upcoming bookings.</Text>
-              <Button variant="light" color="red" onClick={refresh}>
+              <Button variant="light" color="red" onClick={reload}>
                 Retry
               </Button>
             </Stack>
@@ -112,11 +85,11 @@ export default function AdminUpcomingBookingsPage() {
               Times shown in Europe/Berlin
             </Text>
 
-            {state.bookings.length === 0 ? (
+            {state.data.length === 0 ? (
               <Text>No upcoming bookings</Text>
             ) : isNarrow ? (
               <Stack gap="md" w="100%">
-                {state.bookings.map((booking) => (
+                {state.data.map((booking) => (
                   <BookingCard key={booking.id} booking={booking} />
                 ))}
               </Stack>
@@ -132,7 +105,7 @@ export default function AdminUpcomingBookingsPage() {
                     </Table.Tr>
                   </Table.Thead>
                   <Table.Tbody>
-                    {state.bookings.map((booking) => (
+                    {state.data.map((booking) => (
                       <Table.Tr key={booking.id}>
                         <Table.Td>{booking.meetingTypeName}</Table.Td>
                         <Table.Td>{booking.guestName}</Table.Td>
@@ -155,6 +128,6 @@ export default function AdminUpcomingBookingsPage() {
           </Stack>
         )}
       </Stack>
-    </OwnerPageLayout>
+    </CalendarOwnerLayout>
   );
 }

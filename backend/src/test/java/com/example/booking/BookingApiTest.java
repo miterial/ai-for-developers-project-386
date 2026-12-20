@@ -191,6 +191,28 @@ class BookingApiTest extends ApiIntegrationTest {
   }
 
   @Test
+  void rejectsNonJsonWriteRequestWithUnsupportedMediaTypeProblem() throws Exception {
+    createMeetingType("Intro call", 30);
+
+    mockMvc
+        .perform(
+            postWithContentType(
+                "/api/bookings",
+                MediaType.TEXT_PLAIN,
+                """
+                {"meetingTypeId":1,"guestName":"Ada","startsAt":"2026-12-21T08:00:00Z"}
+                """))
+        .andExpect(status().isUnsupportedMediaType())
+        .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+        .andExpect(jsonPath("$.code").value("unsupported_media_type"))
+        .andExpect(jsonPath("$.title").value("Unsupported media type"))
+        .andExpect(jsonPath("$.detail").value("Content-Type must be application/json"))
+        .andExpect(jsonPath("$.status").value(415));
+
+    assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM booking", Long.class)).isZero();
+  }
+
+  @Test
   void rejectsUnknownFieldsAndMalformedJson() throws Exception {
     createMeetingType("Intro call", 30);
 

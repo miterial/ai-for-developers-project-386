@@ -1,11 +1,11 @@
 package com.example.booking.booking;
 
 import com.example.booking.api.RequestValidationException;
-import com.example.booking.availability.SlotSchedule;
-import com.example.booking.availability.SlotSchedule.SlotInterval;
-import com.example.booking.config.OwnerProperties;
+import com.example.booking.config.CalendarOwnerProperties;
 import com.example.booking.meetingtype.MeetingType;
-import com.example.booking.meetingtype.MeetingTypeService;
+import com.example.booking.meetingtype.MeetingTypeRepository;
+import com.example.booking.slots.SlotSchedule;
+import com.example.booking.slots.SlotSchedule.SlotInterval;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -23,21 +23,21 @@ public class BookingService {
   private static final int WINDOW_DAYS = 14;
 
   private final BookingRepository repository;
-  private final MeetingTypeService meetingTypeService;
+  private final MeetingTypeRepository meetingTypeRepository;
   private final SlotSchedule slotSchedule;
-  private final OwnerProperties ownerProperties;
+  private final CalendarOwnerProperties calendarOwnerProperties;
   private final Clock clock;
 
   public BookingService(
       BookingRepository repository,
-      MeetingTypeService meetingTypeService,
+      MeetingTypeRepository meetingTypeRepository,
       SlotSchedule slotSchedule,
-      OwnerProperties ownerProperties,
+      CalendarOwnerProperties calendarOwnerProperties,
       Clock clock) {
     this.repository = repository;
-    this.meetingTypeService = meetingTypeService;
+    this.meetingTypeRepository = meetingTypeRepository;
     this.slotSchedule = slotSchedule;
-    this.ownerProperties = ownerProperties;
+    this.calendarOwnerProperties = calendarOwnerProperties;
     this.clock = clock;
   }
 
@@ -48,7 +48,9 @@ public class BookingService {
 
   @Transactional
   public Booking create(BookingDraft draft) {
-    Optional<MeetingType> foundMeetingType = meetingTypeService.find(draft.meetingTypeId());
+    repository.lockCalendarOwner(CALENDAR_OWNER_ID);
+
+    Optional<MeetingType> foundMeetingType = meetingTypeRepository.findById(draft.meetingTypeId());
     if (foundMeetingType.isEmpty()) {
       throw new RequestValidationException(Map.of("meetingTypeId", "Meeting type not found"));
     }
@@ -61,15 +63,18 @@ public class BookingService {
       throw new RequestValidationException(Map.of("startsAt", startErrorMessage(startsAt, now)));
     }
 
-    Instant endsAt = slot.get().endsAt();
-    repository.lockCalendarOwner(CALENDAR_OWNER_ID);
-    if (repository.hasOverlap(CALENDAR_OWNER_ID, startsAt, endsAt)) {
+    BookingInterval interval = new BookingInterval(startsAt, slot.get().endsAt());
+    if (repository.hasOverlap(CALENDAR_OWNER_ID, interval)) {
       throw new SlotUnavailableException();
     }
-    long id =
-        repository.create(CALENDAR_OWNER_ID, meetingType.id(), draft.guestName(), startsAt, endsAt);
+    long id = repository.create(CALENDAR_OWNER_ID, draft, interval);
     return new Booking(
-        id, meetingType.id(), meetingType.name(), draft.guestName(), startsAt, endsAt);
+        id,
+        meetingType.id(),
+        meetingType.name(),
+        draft.guestName(),
+        interval.startsAt(),
+        interval.endsAt());
   }
 
   private Optional<SlotInterval> validateAndFindSlot(
@@ -77,7 +82,7 @@ public class BookingService {
     if (!startsAt.isAfter(now)) {
       return Optional.empty();
     }
-    ZoneId zone = ownerProperties.timeZone();
+    ZoneId zone = calendarOwnerProperties.timeZone();
     LocalDate today = now.atZone(zone).toLocalDate();
     LocalDate date = startsAt.atZone(zone).toLocalDate();
     if (date.isBefore(today.plusDays(1)) || date.isAfter(today.plusDays(WINDOW_DAYS))) {
@@ -92,7 +97,7 @@ public class BookingService {
     if (!startsAt.isAfter(now)) {
       return "Start time must be in the future";
     }
-    ZoneId zone = ownerProperties.timeZone();
+    ZoneId zone = calendarOwnerProperties.timeZone();
     LocalDate today = now.atZone(zone).toLocalDate();
     LocalDate date = startsAt.atZone(zone).toLocalDate();
     if (date.isBefore(today.plusDays(1)) || date.isAfter(today.plusDays(WINDOW_DAYS))) {

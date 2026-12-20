@@ -171,6 +171,27 @@ class MeetingTypesApiTest extends ApiIntegrationTest {
   }
 
   @Test
+  void rejectsNonJsonWriteRequestWithUnsupportedMediaTypeProblem() throws Exception {
+    mockMvc
+        .perform(
+            postWithContentType(
+                "/api/meeting-types",
+                MediaType.TEXT_PLAIN,
+                "{\"name\":\"Intro call\",\"durationMinutes\":30}"))
+        .andExpect(status().isUnsupportedMediaType())
+        .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+        .andExpect(jsonPath("$.code").value("unsupported_media_type"))
+        .andExpect(jsonPath("$.title").value("Unsupported media type"))
+        .andExpect(jsonPath("$.detail").value("Content-Type must be application/json"))
+        .andExpect(jsonPath("$.status").value(415));
+
+    mockMvc
+        .perform(getPath("/api/meeting-types"))
+        .andExpect(status().isOk())
+        .andExpect(content().json("[]", true));
+  }
+
+  @Test
   void rejectsUnknownFieldsAndMalformedJson() throws Exception {
     mockMvc
         .perform(

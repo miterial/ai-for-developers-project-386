@@ -10,7 +10,8 @@ import org.springframework.validation.annotation.Validated;
 
 @Validated
 @ConfigurationProperties(prefix = "meetme.owner")
-public record OwnerProperties(@NotNull ZoneId timeZone, @NotNull @Valid WorkingHours workingHours) {
+public record CalendarOwnerProperties(
+    @NotNull ZoneId timeZone, @NotNull @Valid WorkingHours workingHours) {
 
   public record WorkingHours(@NotNull LocalTime start, @NotNull LocalTime end) {
 

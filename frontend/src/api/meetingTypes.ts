@@ -3,28 +3,28 @@ import {
   list as listBookingsOperation,
 } from './generated/src/api/bookingsClient/bookingsClientOperations.js';
 import {
-  availability as getAvailabilityOperation,
   create as createMeetingTypeOperation,
   get as getMeetingTypeOperation,
   list as listMeetingTypesOperation,
+  slots as getSlotsOperation,
 } from './generated/src/api/meetingTypesClient/meetingTypesClientOperations.js';
 import type {
-  Availability,
   Booking,
   BookingDraft,
   MeetingType,
   MeetingTypeDraft,
+  SlotCalendar,
 } from './generated/src/index.js';
 import { apiClientContext } from './httpTransport';
 
 export type {
-  Availability,
-  AvailabilityDay,
   Booking,
   BookingDraft,
   MeetingType,
   MeetingTypeDraft,
   Slot,
+  SlotCalendar,
+  SlotDay,
 } from './generated/src/index.js';
 
 interface ProblemDetails {
@@ -36,6 +36,11 @@ interface ProblemDetails {
 interface GeneratedRestError extends Error {
   status?: unknown;
   body?: unknown;
+}
+
+interface RestErrorInfo {
+  status: number;
+  problem: ProblemDetails | null;
 }
 
 export class MeetingTypeNotFoundError extends Error {
@@ -96,9 +101,7 @@ function readProblemBody(error: GeneratedRestError): ProblemDetails | null {
   return error.body as ProblemDetails;
 }
 
-function readGeneratedRestError(
-  error: unknown,
-): { status: number; problem: ProblemDetails | null } | null {
+function readGeneratedRestError(error: unknown): RestErrorInfo | null {
   if (!(error instanceof Error) || error.name !== 'RestError') {
     return null;
   }
@@ -113,12 +116,30 @@ function readGeneratedRestError(
   return { status: rawStatus, problem: readProblemBody(restError) };
 }
 
+function isProblem(restError: RestErrorInfo, status: number, code: string): boolean {
+  return restError.status === status && restError.problem?.code === code;
+}
+
+function validationProblem(restError: RestErrorInfo): ProblemDetails | null {
+  return isProblem(restError, 400, 'validation_failed') ? restError.problem : null;
+}
+
+function mapMeetingTypeError(error: unknown): unknown {
+  const restError = readGeneratedRestError(error);
+  if (restError === null) {
+    return error;
+  }
+  if (isProblem(restError, 404, 'meeting_type_not_found')) {
+    return new MeetingTypeNotFoundError();
+  }
+  return new ApiRequestError();
+}
+
 export async function fetchMeetingTypes(): Promise<MeetingType[]> {
   try {
     return await listMeetingTypesOperation(apiClientContext);
   } catch (error) {
-    const restError = readGeneratedRestError(error);
-    if (restError !== null) {
+    if (readGeneratedRestError(error) !== null) {
       throw new ApiRequestError();
     }
     throw error;
@@ -133,15 +154,11 @@ export async function createMeetingType(draft: MeetingTypeDraft): Promise<Meetin
     if (restError === null) {
       throw error;
     }
-    const problem = restError.problem;
-    if (
-      restError.status === 400 &&
-      problem?.code === 'validation_failed' &&
-      problem.errors !== undefined
-    ) {
+    const problem = validationProblem(restError);
+    if (problem?.errors !== undefined) {
       throw new ValidationError(problem.errors);
     }
-    throw new ApiRequestError(problem?.detail ?? 'Request failed');
+    throw new ApiRequestError(restError.problem?.detail ?? 'Request failed');
   }
 }
 
@@ -149,29 +166,15 @@ export async function fetchMeetingType(id: string): Promise<MeetingType> {
   try {
     return await getMeetingTypeOperation(apiClientContext, Number(id));
   } catch (error) {
-    const restError = readGeneratedRestError(error);
-    if (restError === null) {
-      throw error;
-    }
-    if (restError.status === 404 && restError.problem?.code === 'meeting_type_not_found') {
-      throw new MeetingTypeNotFoundError();
-    }
-    throw new ApiRequestError();
+    throw mapMeetingTypeError(error);
   }
 }
 
-export async function fetchAvailability(id: string): Promise<Availability> {
+export async function fetchSlots(id: string): Promise<SlotCalendar> {
   try {
-    return await getAvailabilityOperation(apiClientContext, Number(id));
+    return await getSlotsOperation(apiClientContext, Number(id));
   } catch (error) {
-    const restError = readGeneratedRestError(error);
-    if (restError === null) {
-      throw error;
-    }
-    if (restError.status === 404 && restError.problem?.code === 'meeting_type_not_found') {
-      throw new MeetingTypeNotFoundError();
-    }
-    throw new ApiRequestError();
+    throw mapMeetingTypeError(error);
   }
 }
 
@@ -183,20 +186,20 @@ export async function createBooking(input: BookingDraft): Promise<Booking> {
     if (restError === null) {
       throw error;
     }
-    const problem = restError.problem;
-    if (restError.status === 400 && problem?.code === 'validation_failed') {
+    const problem = validationProblem(restError);
+    if (problem !== null) {
       throw new BookingValidationError(
         problem.errors ?? {},
         problem.detail ?? 'Request validation failed',
       );
     }
-    if (restError.status === 409 && problem?.code === 'slot_unavailable') {
-      throw new SlotUnavailableError(problem.detail);
+    if (isProblem(restError, 409, 'slot_unavailable')) {
+      throw new SlotUnavailableError(restError.problem?.detail);
     }
     throw new ApiRequestError(
-      problem?.detail ?? 'Request failed',
+      restError.problem?.detail ?? 'Request failed',
       restError.status,
-      problem?.detail,
+      restError.problem?.detail,
     );
   }
 }

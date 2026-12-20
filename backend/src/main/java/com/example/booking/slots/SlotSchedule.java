@@ -1,6 +1,6 @@
-package com.example.booking.availability;
+package com.example.booking.slots;
 
-import com.example.booking.config.OwnerProperties;
+import com.example.booking.config.CalendarOwnerProperties;
 import java.time.DayOfWeek;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -16,10 +16,10 @@ public class SlotSchedule {
 
   public record SlotInterval(Instant startsAt, Instant endsAt) {}
 
-  private final OwnerProperties ownerProperties;
+  private final CalendarOwnerProperties calendarOwnerProperties;
 
-  public SlotSchedule(OwnerProperties ownerProperties) {
-    this.ownerProperties = ownerProperties;
+  public SlotSchedule(CalendarOwnerProperties calendarOwnerProperties) {
+    this.calendarOwnerProperties = calendarOwnerProperties;
   }
 
   public List<SlotInterval> slotsForDate(LocalDate date, int durationMinutes) {
@@ -27,9 +27,9 @@ public class SlotSchedule {
       return List.of();
     }
 
-    ZoneId zone = ownerProperties.timeZone();
-    LocalTime workingStart = ownerProperties.workingHours().start();
-    LocalTime workingEnd = ownerProperties.workingHours().end();
+    ZoneId zone = calendarOwnerProperties.timeZone();
+    LocalTime workingStart = calendarOwnerProperties.workingHours().start();
+    LocalTime workingEnd = calendarOwnerProperties.workingHours().end();
     LocalDateTime dayEnd = date.atTime(workingEnd);
     List<SlotInterval> slots = new ArrayList<>();
     for (LocalDateTime start = date.atTime(workingStart);

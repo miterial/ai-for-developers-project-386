@@ -13,7 +13,7 @@ import org.springframework.test.web.servlet.MvcResult;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
-class AvailabilityApiTest extends ApiIntegrationTest {
+class SlotsApiTest extends ApiIntegrationTest {
 
   private static final ObjectMapper MAPPER = new ObjectMapper();
 
@@ -225,7 +225,7 @@ class AvailabilityApiTest extends ApiIntegrationTest {
   }
 
   @Test
-  void refreshesAvailabilityAfterAConflict() throws Exception {
+  void refreshesSlotsAfterAConflict() throws Exception {
     createMeetingType("Half hour", 30);
     createBooking(
         """
@@ -250,7 +250,7 @@ class AvailabilityApiTest extends ApiIntegrationTest {
   }
 
   @Test
-  void returnsNotFoundForUnknownMeetingTypeAvailability() throws Exception {
+  void returnsNotFoundForUnknownMeetingTypeSlots() throws Exception {
     mockMvc
         .perform(getPath("/api/meeting-types/999/slots"))
         .andExpect(status().isNotFound())

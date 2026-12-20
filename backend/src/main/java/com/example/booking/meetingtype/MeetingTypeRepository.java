@@ -44,6 +44,10 @@ public class MeetingTypeRepository {
     return rows.stream().findFirst();
   }
 
+  public MeetingType getById(long id) {
+    return findById(id).orElseThrow(() -> new MeetingTypeNotFoundException(id));
+  }
+
   public MeetingType create(MeetingTypeDraft draft) {
     KeyHolder keyHolder = new GeneratedKeyHolder();
     jdbcTemplate.update(

@@ -36,6 +36,17 @@ function datePartsMap(parts: Intl.DateTimeFormatPart[]): Record<string, string> 
   return result;
 }
 
+function formatInstantParts(
+  iso: string,
+  timeZone: string,
+  options: Intl.DateTimeFormatOptions,
+  locale = 'en-US',
+): Record<string, string> {
+  return datePartsMap(
+    new Intl.DateTimeFormat(locale, { ...options, timeZone }).formatToParts(new Date(iso)),
+  );
+}
+
 function utcDate(parts: DateParts): Date {
   return new Date(Date.UTC(parts.year, parts.month - 1, parts.day));
 }
@@ -85,51 +96,40 @@ export function getViewerTimeZone(): string {
 }
 
 export function formatInstantTime(iso: string, timeZone: string): string {
-  const parts = datePartsMap(
-    new Intl.DateTimeFormat('en-GB', {
-      hour: '2-digit',
-      minute: '2-digit',
-      hourCycle: 'h23',
-      timeZone,
-    }).formatToParts(new Date(iso)),
+  const parts = formatInstantParts(
+    iso,
+    timeZone,
+    { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' },
+    'en-GB',
   );
   return `${parts.hour}:${parts.minute}`;
 }
 
 export function formatInstantDateKey(iso: string, timeZone: string): string {
-  const parts = datePartsMap(
-    new Intl.DateTimeFormat('en-US', {
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-      timeZone,
-    }).formatToParts(new Date(iso)),
-  );
+  const parts = formatInstantParts(iso, timeZone, {
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  });
   return `${parts.year}-${parts.month}-${parts.day}`;
 }
 
 export function formatInstantShortDate(iso: string, timeZone: string): string {
-  const parts = datePartsMap(
-    new Intl.DateTimeFormat('en-US', {
-      weekday: 'short',
-      day: 'numeric',
-      month: 'short',
-      timeZone,
-    }).formatToParts(new Date(iso)),
-  );
+  const parts = formatInstantParts(iso, timeZone, {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+  });
   return `${parts.weekday} ${parts.day} ${parts.month}`;
 }
 
 export function formatInstantDateWithYear(iso: string, timeZone: string): string {
-  const parts = datePartsMap(
-    new Intl.DateTimeFormat('en-US', {
-      weekday: 'short',
-      day: 'numeric',
-      month: 'short',
-      year: 'numeric',
-      timeZone,
-    }).formatToParts(new Date(iso)),
-  );
+  const parts = formatInstantParts(iso, timeZone, {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  });
   return `${parts.weekday} ${parts.day} ${parts.month} ${parts.year}`;
 }
 
@@ -142,14 +142,11 @@ export function formatInstantTimeRange(
 }
 
 export function formatInstantFullDate(iso: string, timeZone: string): string {
-  const parts = datePartsMap(
-    new Intl.DateTimeFormat('en-US', {
-      weekday: 'long',
-      day: 'numeric',
-      month: 'long',
-      year: 'numeric',
-      timeZone,
-    }).formatToParts(new Date(iso)),
-  );
+  const parts = formatInstantParts(iso, timeZone, {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  });
   return `${parts.weekday}, ${parts.day} ${parts.month} ${parts.year}`;
 }

@@ -4,14 +4,14 @@ import { createRestError } from "../../helpers/error.js";
 import type { OperationOptions } from "../../helpers/interfaces.js";
 import {
   jsonArrayMeetingTypeToApplicationTransform,
-  jsonAvailabilityToApplicationTransform,
   jsonMeetingTypeDraftToTransportTransform,
   jsonMeetingTypeToApplicationTransform,
+  jsonSlotCalendarToApplicationTransform,
 } from "../../models/internal/serializers.js";
 import {
-  type Availability,
   type MeetingType,
   MeetingTypeDraft,
+  type SlotCalendar,
 } from "../../models/models.js";
 
 export interface ListOptions extends OperationOptions {}
@@ -101,20 +101,20 @@ export async function get(
   throw createRestError(response);
 }
 ;
-export interface AvailabilityOptions extends OperationOptions {}
+export interface SlotsOptions extends OperationOptions {}
 /**
  * Get free Slots for a Meeting type over the next 14 Berlin-local calendar
  * days.
  *
  * @param {MeetingTypesClientContext} client
  * @param {number} id
- * @param {AvailabilityOptions} [options]
+ * @param {SlotsOptions} [options]
  */
-export async function availability(
+export async function slots(
   client: MeetingTypesClientContext,
   id: number,
-  options?: AvailabilityOptions,
-): Promise<Availability> {
+  options?: SlotsOptions,
+): Promise<SlotCalendar> {
   const path = parse("/api/meeting-types/{id}/slots").expand({
     id: id
   });
@@ -128,7 +128,7 @@ export async function availability(
     options?.operationOptions?.onResponse(response);
   }
   if (+response.status === 200 && response.headers["content-type"]?.split(";")[0].trim().toLowerCase() === "application/json") {
-    return jsonAvailabilityToApplicationTransform(response.body)!;
+    return jsonSlotCalendarToApplicationTransform(response.body)!;
   }
   throw createRestError(response);
 }

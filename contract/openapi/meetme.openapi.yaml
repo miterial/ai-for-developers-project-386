@@ -37,6 +37,12 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/SlotUnavailableProblem'
+        '415':
+          description: Client error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/UnsupportedMediaTypeProblem'
       tags:
         - Bookings
       requestBody:
@@ -99,6 +105,12 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/ValidationProblem'
+        '415':
+          description: Client error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/UnsupportedMediaTypeProblem'
       tags:
         - Meeting types
       requestBody:
@@ -140,7 +152,7 @@ paths:
         - Meeting types
   /api/meeting-types/{id}/slots:
     get:
-      operationId: getMeetingTypeAvailability
+      operationId: getMeetingTypeSlots
       description: Get free Slots for a Meeting type over the next 14 Berlin-local calendar days.
       parameters:
         - name: id
@@ -154,7 +166,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Availability'
+                $ref: '#/components/schemas/SlotCalendar'
         '400':
           description: The server could not understand the request due to invalid syntax.
           content:
@@ -171,37 +183,6 @@ paths:
         - Meeting types
 components:
   schemas:
-    Availability:
-      type: object
-      required:
-        - timeZone
-        - days
-      properties:
-        timeZone:
-          type: string
-          description: Time zone of the Calendar owner, Europe/Berlin.
-        days:
-          type: array
-          items:
-            $ref: '#/components/schemas/AvailabilityDay'
-          description: Exactly 14 chronological days from tomorrow through day 14 inclusive.
-      description: Free Slots for a Meeting type over the next 14 Berlin-local calendar days.
-    AvailabilityDay:
-      type: object
-      required:
-        - date
-        - slots
-      properties:
-        date:
-          allOf:
-            - $ref: '#/components/schemas/CalendarDate'
-          description: Calendar date in the Calendar owner's time zone.
-        slots:
-          type: array
-          items:
-            $ref: '#/components/schemas/Slot'
-          description: Free Slots on this date in chronological order; empty when none are available.
-      description: One Berlin-local calendar date in the 14-day booking window.
     Booking:
       type: object
       required:
@@ -378,6 +359,37 @@ components:
             - $ref: '#/components/schemas/UtcInstant'
           description: End instant of the Slot in UTC.
       description: A concrete free time interval that a Guest can book.
+    SlotCalendar:
+      type: object
+      required:
+        - timeZone
+        - days
+      properties:
+        timeZone:
+          type: string
+          description: Time zone of the Calendar owner, Europe/Berlin.
+        days:
+          type: array
+          items:
+            $ref: '#/components/schemas/SlotDay'
+          description: Exactly 14 chronological days from tomorrow through day 14 inclusive.
+      description: Free Slots for a Meeting type over the next 14 Berlin-local calendar days.
+    SlotDay:
+      type: object
+      required:
+        - date
+        - slots
+      properties:
+        date:
+          allOf:
+            - $ref: '#/components/schemas/CalendarDate'
+          description: Calendar date in the Calendar owner's time zone.
+        slots:
+          type: array
+          items:
+            $ref: '#/components/schemas/Slot'
+          description: Free Slots on this date in chronological order; empty when none are available.
+      description: One Berlin-local calendar date in the 14-day booking window.
     SlotUnavailableProblem:
       type: object
       required:
@@ -403,6 +415,31 @@ components:
       allOf:
         - $ref: '#/components/schemas/ProblemDetails'
       description: The selected Slot is no longer free.
+    UnsupportedMediaTypeProblem:
+      type: object
+      required:
+        - code
+        - title
+        - detail
+      properties:
+        code:
+          type: string
+          enum:
+            - unsupported_media_type
+          description: Always unsupported_media_type.
+        title:
+          type: string
+          enum:
+            - Unsupported media type
+          description: Always Unsupported media type.
+        detail:
+          type: string
+          enum:
+            - Content-Type must be application/json
+          description: Always Content-Type must be application/json.
+      allOf:
+        - $ref: '#/components/schemas/ProblemDetails'
+      description: The write request does not use a supported Content-Type.
     UtcInstant:
       type: string
       format: date-time
