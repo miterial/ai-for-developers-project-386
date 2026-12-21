@@ -18,8 +18,8 @@ MeetMe — общий календарь звонков: владелец кал
 - Backend: Java 25 (Temurin), Spring Boot 4.2.0, Maven 3.10.3, H2 embedded.
 - Frontend: Node.js 26.15.0, pnpm 12.29.0, Vite 8.4.2, React 19.3.1,
   TypeScript 7.0.2.
-- UI: Mantine 9.9.1, including `@mantine/schedule`, `@mantine/dates`,
-  `@mantine/form` and `@mantine/notifications`.
+  - UI: Mantine 9.9.1, including `@mantine/schedule`, `@mantine/dates`,
+    `@mantine/form` and `@mantine/notifications`.
 
 ## Установка
 
@@ -162,8 +162,8 @@ mise run test-e2e        # прогнать сценарий на реальны
    появится подтверждение `You're booked!` с названием типа встречи, временем в вашем
    часовом поясе и именем гостя.
 5. Откройте `http://localhost:5173/admin/meetings` — бронирование отображается в
-   таблице в часовом поясе `Europe/Berlin`. Кнопка `Refresh` запрашивает свежий
-   список.
+   часовом поясе `Europe/Berlin`: на широком экране в таблице, на узком (до 48em) —
+   карточками. Кнопка `Refresh` запрашивает свежий список.
 6. Проверьте защиту от двойного бронирования: откройте тот же слот в другом окне,
    введите другое имя и подтвердите бронирование после первого. Второй гость получит
    сообщение `Slot unavailable` с предложением выбрать другой свободный слот, а
@@ -173,6 +173,50 @@ mise run test-e2e        # прогнать сценарий на реальны
    каталог `data/`.
 
 <!-- Добавьте примеры запуска и запись asciinema — именно это смотрит работодатель -->
+
+## Деплой на Render
+
+Приложение опубликовано на Render как веб-сервис в Docker-контейнере:
+<https://meetme-miterial.onrender.com>. Сборка образа описана в `Dockerfile`:
+frontend собирается Vite и кладётся в ресурсы backend, backend собирается Maven и
+запускается на JRE. Render собирает образ из `Dockerfile` при пуше в `main`;
+конфигурация сервиса описана в `render.yaml`. Backend слушает порт из переменной
+окружения `PORT` (`server.port: ${PORT:8080}` в `application.yml`), health check —
+`/api/health`.
+
+Docker-образ можно собрать и запустить локально:
+
+```bash
+docker build -t meetme .
+docker run --rm -p 8080:8080 -e PORT=8080 meetme
+```
+
+### Подключение Render MCP
+
+MCP-сервер Render подключён в `opencode.json` без секретов: URL
+`https://mcp.render.com/mcp` и заголовок `Authorization: Bearer {env:RENDER_API_KEY}`.
+Ключ хранится только в переменной окружения. Порядок подключения:
+
+1. Создайте API-ключ в Render Dashboard: Account Settings → API Keys, с минимальными
+   правами к нужному workspace.
+2. Задайте `RENDER_API_KEY` в окружении, из которого запускается OpenCode
+   (`export RENDER_API_KEY=...` в bash или `$env:RENDER_API_KEY = "..."` в PowerShell).
+3. Перезапустите OpenCode, чтобы он унаследовал переменную окружения.
+4. Проверьте подключение командой `opencode mcp list` — сервер `render` должен быть
+   `connected`, затем выберите workspace.
+5. Деплой запускается инструментами Render MCP (`trigger_deploy`, `get_deploy`);
+   также работает авто-деплой при пуше в `main`.
+
+Подробнее — в `docs/render-mcp.md`.
+
+### Ограничение хранения данных
+
+Backend хранит данные в файловой H2 `./data/booking` внутри контейнера. На бесплатном
+тарифе Render диск эфемерный: данные не сохраняются при пересборке и передеплое,
+перезапуске или остановке сервиса. Кроме того, файловая H2 допускает только один
+процесс backend, поэтому сервис должен работать в одном экземпляре. Для постоянного
+хранения нужен Render Disk, платный инстанс без остановки по неактивности или
+внешняя база данных.
 
 ## Релизы
 
